@@ -1,0 +1,6 @@
+{
+  "name": "GST Invoice & Quotation Generator",
+  "description": "Single-file business web app for generating printable A4 GST Tax Invoices and Quotations with Indian Rupee formatting, custom logo/seal uploads, and local history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
