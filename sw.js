@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'gdc-bill-desk-v4';
+const CACHE_VERSION = 'gdc-bill-desk-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -44,6 +44,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
+  // Never intercept Vite dev-server transforms, HMR, or proxy module scripts
+  if (
+    url.search.includes('html-proxy') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules')
+  ) {
+    return;
+  }
+
   // Never intercept Firebase Auth, Firestore, or Google API traffic
   if (
     url.hostname.endsWith('googleapis.com') &&
@@ -82,13 +91,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets & Google Fonts: stale-while-revalidate
+  // Same-origin static assets & Google Fonts: network-first for JS/HTML, stale-while-revalidate for media/fonts
   const isSameOrigin = url.origin === self.location.origin;
   const isGoogleFont =
     url.origin === 'https://fonts.googleapis.com' ||
     url.origin === 'https://fonts.gstatic.com';
 
   if (isSameOrigin || isGoogleFont) {
+    const isCodeAsset = isSameOrigin && /\.(js|mjs|css|html)$/i.test(url.pathname);
+    if (isCodeAsset) {
+      event.respondWith(
+        fetch(request)
+          .then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              const copy = response.clone();
+              caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => caches.match(request))
+      );
+      return;
+    }
+
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         const networkFetch = fetch(request)

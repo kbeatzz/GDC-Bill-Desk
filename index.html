@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GDC Bill Desk — Invoice &amp; Quotation Generator</title>
-  <meta name="description" content="GDC Bill Desk (Gulf Design Craft) — printable A4 GST Tax Invoice and Quotation generator with Indian Rupee formatting, custom logo/seal uploads, and local history." />
+  <meta name="description" content="GDC Bill Desk (GULF DESIGN CRAFT) — printable A4 GST Tax Invoice and Quotation generator with Indian Rupee formatting, custom logo/seal uploads, and cloud sync." />
   <meta property="og:title" content="GDC Bill Desk — Invoice &amp; Quotation Generator" />
-  <meta property="og:description" content="GDC Bill Desk (Gulf Design Craft) — printable A4 GST Tax Invoice and Quotation generator with Indian Rupee formatting, custom logo/seal uploads, and local history." />
+  <meta property="og:description" content="GDC Bill Desk (GULF DESIGN CRAFT) — printable A4 GST Tax Invoice and Quotation generator with Indian Rupee formatting, custom logo/seal uploads, and cloud sync." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#1a56db" />
@@ -447,7 +447,8 @@
       margin: 0 0 4px;
       font-size: 21px;
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
+      text-transform: uppercase;
       color: var(--md-on-surface);
       line-height: 1.2;
       word-break: break-word;
@@ -2642,7 +2643,7 @@
     </div>
     <div style="text-align: center;">
       <div class="app-splash-title">GDC Bill Desk</div>
-      <div class="app-splash-sub">Gulf Design Craft &middot; Cloud Billing</div>
+      <div class="app-splash-sub">GULF DESIGN CRAFT &middot; Cloud Billing</div>
     </div>
     <div class="app-splash-bar" role="progressbar" aria-label="Loading"></div>
   </div>
@@ -2787,6 +2788,18 @@
     You are offline. GDC Bill Desk continues to work locally and will sync when reconnected.
   </div>
 
+  <!-- Global Firestore Rules Alert Banner (visible in Dashboard & Editor when Firebase rejects writes) -->
+  <div id="rulesAlertBannerWrap" class="no-print" style="max-width: 1200px; margin: 12px auto 0; padding: 0 20px;">
+    <div id="rulesAlertBanner" class="dash-banner danger hidden" role="alert">
+      <div>
+        <strong>Firestore Security Rules Needed:</strong> Your Firebase project rejected cloud saving because the latest security rules are not published yet. Click <strong>Copy Rules</strong> and paste them into <em>Firebase Console &rarr; Firestore Database &rarr; Rules &rarr; Publish</em>.
+      </div>
+      <div class="dash-banner-actions">
+        <button type="button" id="btnCopyRules" class="btn btn-sm">Copy Rules</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========================================================================
        CLOUD DASHBOARD VIEW (HIDDEN ON PRINT)
        ======================================================================== -->
@@ -2817,15 +2830,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           <span>New GST Invoice</span>
         </button>
-      </div>
-    </div>
-
-    <div id="rulesAlertBanner" class="dash-banner danger hidden" role="alert">
-      <div>
-        <strong>Firestore Security Rules Needed:</strong> Your Firebase project rejected cloud access because updated rules are required. Copy the latest rules and paste them into <em>Firebase Console &rarr; Firestore Database &rarr; Rules</em>.
-      </div>
-      <div class="dash-banner-actions">
-        <button type="button" id="btnCopyRules" class="btn btn-sm">Copy Rules</button>
       </div>
     </div>
 
@@ -3407,30 +3411,38 @@
     function handleFirestoreError(error, operationType, path) {
       const code = error && error.code ? String(error.code) : '';
       const message = error instanceof Error ? error.message : String(error);
+      const lower = message.toLowerCase();
       const errInfo = {
+        code,
         error: message,
         authInfo: {
           userId: auth.currentUser?.uid || null,
           email: auth.currentUser?.email || null,
-          emailVerified: auth.currentUser?.emailVerified ?? null,
-          isAnonymous: auth.currentUser?.isAnonymous ?? null,
-          tenantId: auth.currentUser?.tenantId || null,
-          providerInfo: (auth.currentUser?.providerData || []).map((p) => ({
-            providerId: p.providerId,
-            email: p.email
-          }))
+          isAnonymous: auth.currentUser?.isAnonymous ?? null
         },
         operationType,
         path
       };
       console.error('Firestore Error: ', JSON.stringify(errInfo));
 
-      if (code === 'permission-denied' || message.toLowerCase().includes('missing or insufficient permissions')) {
+      if (code === 'unauthenticated' || code.startsWith('auth/') || lower.includes('unauthenticated')) {
+        showToast('Your sign-in session expired. Please sign in again.', 5000);
+        return;
+      }
+
+      if (code === 'permission-denied' || lower.includes('missing or insufficient permissions')) {
         const rulesBanner = document.getElementById('rulesAlertBanner');
         if (rulesBanner) rulesBanner.classList.remove('hidden');
-        showToast('Cloud permission denied. Publish the Firestore Security Rules in Firebase Console.', 5000);
+        showToast('Cloud permission denied. Click "Copy Rules" at the top and publish in Firebase Console -> Firestore -> Rules.', 6000);
+        return;
       }
-      throw new Error(JSON.stringify(errInfo));
+
+      if (code === 'unavailable' || lower.includes('offline')) {
+        showToast('Network unavailable — changes remain saved locally on this device.', 4000);
+        return;
+      }
+
+      showToast(`Cloud sync error: ${message}`, 4500);
     }
 
     async function testConnection() {
@@ -3542,7 +3554,7 @@ service cloud.firestore {
        Changes made here take effect immediately (unless overridden in the UI).
        ======================================================================== */
     const COMPANY_CONFIG = {
-      companyName: 'Gulf Design Craft',
+      companyName: 'GULF DESIGN CRAFT',
       address: 'ASG complex, Agraharam, Yagapuram, Marungapuri tk, Tiruchirapalli dt, 621305',
       gstin: '',
       phone: '+91 84383 07518',
@@ -3889,7 +3901,8 @@ service cloud.firestore {
 
     function renderCompanyHeaderAndFooter() {
       const co = getCompanyDetails();
-      document.getElementById('dispCompanyName').textContent = co.companyName;
+      const displayCompanyName = String(co.companyName || COMPANY_CONFIG.companyName).toUpperCase();
+      document.getElementById('dispCompanyName').textContent = displayCompanyName;
       document.getElementById('dispCompanyAddress').textContent = keepDistrictTogether(co.address);
       document.getElementById('dispCompanyPhone').textContent = co.phone;
       document.getElementById('dispCompanyEmail').textContent = co.email;
@@ -3910,7 +3923,7 @@ service cloud.firestore {
       gpayKeyEl.style.display = gpayVal ? '' : 'none';
       gpayValEl.style.display = gpayVal ? '' : 'none';
 
-      document.getElementById('dispSignatoryFor').textContent = `For ${co.companyName}`;
+      document.getElementById('dispSignatoryFor').textContent = `For ${displayCompanyName}`;
 
       const logo = getLogoSrc();
       const logoImg = document.getElementById('companyLogoImg');
@@ -4410,11 +4423,12 @@ service cloud.firestore {
       const compMaxW = 860;
       let cy = y + 8;
 
+      const pdfCompanyName = String(co.companyName || COMPANY_CONFIG.companyName).toUpperCase();
       ctx.fillStyle = '#111827';
       ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      const nameLines = wrapTextLines(ctx, co.companyName, compMaxW);
+      const nameLines = wrapTextLines(ctx, pdfCompanyName, compMaxW);
       nameLines.forEach((line) => {
         ctx.fillText(line, compX, cy);
         cy += 48;
@@ -4933,7 +4947,7 @@ service cloud.firestore {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#475569';
       ctx.font = '600 21px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`For ${co.companyName}`, sigRightX, fTop + 6);
+      ctx.fillText(`For ${pdfCompanyName}`, sigRightX, fTop + 6);
 
       const sealW = 166;
       const sealH = 166;
@@ -5750,11 +5764,25 @@ service cloud.firestore {
     }
 
     async function persistDocPayloadToCloud(payload, isNewDoc) {
-      const uid = currentUser.uid;
+      const activeUser = auth.currentUser || currentUser;
+      if (!activeUser) {
+        const authErr = new Error('Not signed in');
+        authErr.code = 'unauthenticated';
+        throw authErr;
+      }
+      const uid = activeUser.uid;
       const docId = payload.id;
-      const path = `users/${uid}/documents/${docId}`;
       const docRef = doc(db, 'users', uid, 'documents', docId);
-      const existsInCloud = !isNewDoc && cloudDocuments.some((d) => d.id === docId);
+      let existsInCloud = cloudDocuments.some((d) => d.id === docId);
+
+      if (!existsInCloud && !isNewDoc) {
+        try {
+          const snap = await getDoc(docRef);
+          existsInCloud = snap.exists();
+        } catch {
+          existsInCloud = false;
+        }
+      }
 
       if (existsInCloud) {
         await updateDoc(docRef, {
@@ -5792,10 +5820,12 @@ service cloud.firestore {
 
     async function saveCurrentDocument(options = {}) {
       const silent = Boolean(options && options.silent);
-      if (!currentUser) {
+      const activeUser = auth.currentUser || currentUser;
+      if (!activeUser) {
         if (!silent) showToast('Please sign in to save documents to the cloud.');
         return null;
       }
+      currentUser = activeUser;
 
       const isNew = !state.id;
       if (silent && isNew && !hasMeaningfulContent(state)) {
@@ -5856,6 +5886,11 @@ service cloud.firestore {
         if (!silent) {
           handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
         } else {
+          const msg = (err && err.message ? err.message : String(err)).toLowerCase();
+          if ((err && err.code === 'permission-denied') || msg.includes('missing or insufficient permissions')) {
+            const rulesBanner = document.getElementById('rulesAlertBanner');
+            if (rulesBanner) rulesBanner.classList.remove('hidden');
+          }
           console.error('Auto-save error:', err);
         }
         return null;
@@ -6290,11 +6325,7 @@ service cloud.firestore {
             igst: Math.max(0, (Number(ld.grandTotal) || sub) - sub),
             grandTotal: Number(ld.grandTotal) || sub
           }, uid, docId, 'saved');
-          await setDoc(doc(db, 'users', uid, 'documents', docId), {
-            ...payload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-          });
+          await persistDocPayloadToCloud(payload, false);
         }
 
         for (const lc of localCusts) {
@@ -6696,14 +6727,18 @@ service cloud.firestore {
       const invSum = invoices.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
       const qtnSum = quotations.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
 
-      document.getElementById('kpiPaidAmount').textContent = formatINR(paidSum);
-      document.getElementById('kpiPaidCount').textContent = `${paidInvoices.length} paid invoice${paidInvoices.length === 1 ? '' : 's'} · ${periodLabel}`;
-      document.getElementById('kpiUnpaidAmount').textContent = formatINR(unpaidSum);
-      document.getElementById('kpiUnpaidCount').textContent = `${unpaidInvoices.length} unpaid invoice${unpaidInvoices.length === 1 ? '' : 's'}`;
-      document.getElementById('kpiInvoiceAmount').textContent = formatINR(invSum);
-      document.getElementById('kpiInvoiceCount').textContent = `${invoices.length} invoice${invoices.length === 1 ? '' : 's'} in period`;
-      document.getElementById('kpiQuotationAmount').textContent = formatINR(qtnSum);
-      document.getElementById('kpiQuotationCount').textContent = `${quotations.length} quotation${quotations.length === 1 ? '' : 's'} in period`;
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      setText('kpiPaidAmount', formatINR(paidSum));
+      setText('kpiPaidCount', `${paidInvoices.length} paid invoice${paidInvoices.length === 1 ? '' : 's'} · ${periodLabel}`);
+      setText('kpiUnpaidAmount', formatINR(unpaidSum));
+      setText('kpiUnpaidCount', `${unpaidInvoices.length} unpaid invoice${unpaidInvoices.length === 1 ? '' : 's'}`);
+      setText('kpiInvoiceAmount', formatINR(invSum));
+      setText('kpiInvoiceCount', `${invoices.length} invoice${invoices.length === 1 ? '' : 's'} in period`);
+      setText('kpiQuotationAmount', formatINR(qtnSum));
+      setText('kpiQuotationCount', `${quotations.length} quotation${quotations.length === 1 ? '' : 's'} in period`);
 
       renderBreakdownPanel(periodDocs);
 
@@ -6720,6 +6755,7 @@ service cloud.firestore {
       const filtered = getFilteredDashboardDocs();
 
       const container = document.getElementById('dashDocsContainer');
+      if (!container) return;
       if (filtered.length === 0) {
         container.innerHTML = `
           <div style="padding: 40px 20px; text-align: center; color: var(--md-ink-muted);">
@@ -7714,9 +7750,16 @@ service cloud.firestore {
 
       if (swAllowed) {
         const registerSw = () => {
-          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-            // Silently ignore registration failure in restricted preview frames
-          });
+          navigator.serviceWorker
+            .register('./sw.js', { scope: './' })
+            .then((reg) => {
+              if (reg && typeof reg.update === 'function') {
+                reg.update().catch(() => {});
+              }
+            })
+            .catch(() => {
+              // Silently ignore registration failure in restricted preview frames
+            });
         };
         if (document.readyState === 'complete') {
           registerSw();
