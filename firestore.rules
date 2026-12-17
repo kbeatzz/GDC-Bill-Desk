@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HARDENED PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCustomerMap(c) {
+      return c is map
+        && c.keys().hasAll(['name', 'address', 'gstin', 'contact'])
+        && c.keys().hasOnly(['name', 'address', 'gstin', 'contact'])
+        && c.name is string && c.name.size() <= 200
+        && c.address is string && c.address.size() <= 1000
+        && c.gstin is string && c.gstin.size() <= 32
+        && c.contact is string && c.contact.size() <= 200;
+    }
+
+    function isValidBankMap(b) {
+      return b is map
+        && b.keys().hasAll(['bankName', 'accountNo', 'branch', 'ifsc', 'gpay'])
+        && b.keys().hasOnly(['bankName', 'accountNo', 'branch', 'ifsc', 'gpay'])
+        && b.bankName is string && b.bankName.size() <= 150
+        && b.accountNo is string && b.accountNo.size() <= 64
+        && b.branch is string && b.branch.size() <= 150
+        && b.ifsc is string && b.ifsc.size() <= 32
+        && b.gpay is string && b.gpay.size() <= 64;
+    }
+
+    function isValidItemsList(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 100
+        && items[0] is map
+        && items[0].keys().hasAll(['description', 'image', 'qty', 'unitPrice'])
+        && items[0].keys().hasOnly(['description', 'image', 'qty', 'unitPrice'])
+        && items[0].description is string && items[0].description.size() <= 2000
+        && items[0].image is string && items[0].image.size() <= 250000
+        && (items[0].qty is number || (items[0].qty is string && items[0].qty.size() <= 24))
+        && (items[0].unitPrice is number || (items[0].unitPrice is string && items[0].unitPrice.size() <= 24));
+    }
+
+    function isValidProjectRowsList(rows) {
+      return rows is list
+        && rows.size() >= 1
+        && rows.size() <= 50
+        && rows[0] is map
+        && rows[0].keys().hasAll(['description'])
+        && rows[0].keys().hasOnly(['description'])
+        && rows[0].description is string && rows[0].description.size() <= 2000;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS
+    // =========================================================================
+    function isValidDocument(data, userId, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'docType', 'docNumber', 'docDate', 'status',
+          'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
+          'sourceQuotationId', 'sourceQuotationNumber',
+          'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
+          'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'docType', 'docNumber', 'docDate', 'status',
+          'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
+          'sourceQuotationId', 'sourceQuotationNumber',
+          'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
+          'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId
+        && data.ownerId is string && data.ownerId == userId
+        && data.docType in ['invoice', 'quotation']
+        && data.docNumber is string && data.docNumber.size() <= 64
+        && data.docDate is string && data.docDate.size() <= 20
+        && data.status in ['draft', 'saved', 'converted']
+        && data.approvalStatus in ['pending', 'approved', 'declined', 'cancelled']
+        && data.paymentStatus in ['unpaid', 'paid']
+        && data.convertedInvoiceId is string && data.convertedInvoiceId.size() <= 128
+        && data.convertedInvoiceNumber is string && data.convertedInvoiceNumber.size() <= 64
+        && data.sourceQuotationId is string && data.sourceQuotationId.size() <= 128
+        && data.sourceQuotationNumber is string && data.sourceQuotationNumber.size() <= 64
+        && isValidCustomerMap(data.customer)
+        && isValidProjectRowsList(data.projectRows)
+        && isValidItemsList(data.items)
+        && data.gstRateMode is string && data.gstRateMode.size() <= 16
+        && data.customGstRate is number && data.customGstRate >= 0 && data.customGstRate <= 100
+        && data.taxType in ['intra', 'inter']
+        && data.terms is string && data.terms.size() <= 4000
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxTotal is number && data.taxTotal >= 0
+        && data.grandTotal is number && data.grandTotal >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data, userId, customerId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'address', 'gstin', 'contact', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'address', 'gstin', 'contact', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == customerId
+        && data.ownerId is string && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.address is string && data.address.size() <= 1000
+        && data.gstin is string && data.gstin.size() <= 32
+        && data.contact is string && data.contact.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanySettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'companyName', 'address', 'gstin', 'phone', 'email',
+          'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'address', 'gstin', 'phone', 'email',
+          'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 200
+        && data.address is string && data.address.size() <= 1000
+        && data.gstin is string && data.gstin.size() <= 32
+        && data.phone is string && data.phone.size() <= 64
+        && data.email is string && data.email.size() <= 200
+        && isValidBankMap(data.bank)
+        && data.logoDataUrl is string && data.logoDataUrl.size() <= 350000
+        && data.sealDataUrl is string && data.sealDataUrl.size() <= 350000
+        && data.invoiceSeq is int && data.invoiceSeq >= 1 && data.invoiceSeq <= 1000000
+        && data.quotationSeq is int && data.quotationSeq >= 1 && data.quotationSeq <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // USER-SCOPED COLLECTIONS
+    // =========================================================================
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /documents/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && isValidDocument(incoming(), userId, docId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && isValidDocument(incoming(), userId, docId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'docType', 'docNumber', 'docDate', 'status',
+            'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
+            'sourceQuotationId', 'sourceQuotationNumber',
+            'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
+            'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(customerId)
+          && isValidCustomer(incoming(), userId, customerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(customerId)
+          && isValidCustomer(incoming(), userId, customerId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'address', 'gstin', 'contact', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && settingId == 'company';
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && settingId == 'company'
+          && isValidCompanySettings(incoming(), userId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && settingId == 'company'
+          && isValidCompanySettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'address', 'gstin', 'phone', 'email',
+            'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && settingId == 'company';
+      }
+    }
+  }
+}

@@ -1,0 +1,308 @@
+{
+  "entities": {
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "A saved GST Tax Invoice or Quotation belonging to a user, including client details, project rows, line items with optional product images, tax settings, and totals.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the document owner",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "docType": {
+          "type": "string",
+          "description": "Whether this record is a GST Tax Invoice or a Quotation",
+          "enum": ["invoice", "quotation"]
+        },
+        "docNumber": {
+          "type": "string",
+          "description": "Human-readable invoice or quotation number (e.g. INV-001, QTN-002)",
+          "maxLength": 64
+        },
+        "docDate": {
+          "type": "string",
+          "description": "ISO date string YYYY-MM-DD",
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "description": "Document lifecycle status",
+          "enum": ["draft", "saved", "converted"]
+        },
+        "approvalStatus": {
+          "type": "string",
+          "description": "Approval state for quotations and invoices",
+          "enum": ["pending", "approved", "declined", "cancelled"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "description": "Web-app payment tracking status",
+          "enum": ["unpaid", "paid"]
+        },
+        "convertedInvoiceId": {
+          "type": "string",
+          "description": "ID of auto-created GST invoice when quotation is approved",
+          "maxLength": 128
+        },
+        "convertedInvoiceNumber": {
+          "type": "string",
+          "description": "Number of auto-created GST invoice when quotation is approved",
+          "maxLength": 64
+        },
+        "sourceQuotationId": {
+          "type": "string",
+          "description": "ID of source quotation if invoice was auto-created from approval",
+          "maxLength": 128
+        },
+        "sourceQuotationNumber": {
+          "type": "string",
+          "description": "Number of source quotation if invoice was auto-created from approval",
+          "maxLength": 64
+        },
+        "customer": {
+          "type": "object",
+          "description": "Client name, address, GSTIN, and contact details"
+        },
+        "projectRows": {
+          "type": "array",
+          "description": "Bounded list of project description rows"
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of line items including optional compressed image data URL"
+        },
+        "gstRateMode": {
+          "type": "string",
+          "description": "Selected GST slab or 'custom'",
+          "maxLength": 16
+        },
+        "customGstRate": {
+          "type": "number",
+          "description": "Custom GST percentage value"
+        },
+        "taxType": {
+          "type": "string",
+          "description": "Intra-state (CGST+SGST) or Inter-state (IGST)",
+          "enum": ["intra", "inter"]
+        },
+        "terms": {
+          "type": "string",
+          "description": "Terms and conditions text",
+          "maxLength": 4000
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Pre-tax subtotal in INR"
+        },
+        "taxTotal": {
+          "type": "number",
+          "description": "Total GST amount in INR"
+        },
+        "grandTotal": {
+          "type": "number",
+          "description": "Final total in INR"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first saved"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "docType",
+        "docNumber",
+        "docDate",
+        "status",
+        "approvalStatus",
+        "paymentStatus",
+        "convertedInvoiceId",
+        "convertedInvoiceNumber",
+        "sourceQuotationId",
+        "sourceQuotationNumber",
+        "customer",
+        "projectRows",
+        "items",
+        "gstRateMode",
+        "customGstRate",
+        "taxType",
+        "terms",
+        "subtotal",
+        "taxTotal",
+        "grandTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "A saved client entry synced to the user's directory for quick autofill across devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique customer ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Client or company name",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "description": "Client street address",
+          "maxLength": 1000
+        },
+        "gstin": {
+          "type": "string",
+          "description": "Client GSTIN",
+          "maxLength": 32
+        },
+        "contact": {
+          "type": "string",
+          "description": "Client phone number or email",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "address",
+        "gstin",
+        "contact",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "User's synced company header/footer details, bank details, custom logo/seal data URLs, and document number counters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Company display name",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "description": "Company address",
+          "maxLength": 1000
+        },
+        "gstin": {
+          "type": "string",
+          "description": "Company GSTIN",
+          "maxLength": 32
+        },
+        "phone": {
+          "type": "string",
+          "description": "Company phone number",
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "description": "Company email address",
+          "maxLength": 200
+        },
+        "bank": {
+          "type": "object",
+          "description": "Bank details map (bankName, accountNo, branch, ifsc, gpay)"
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "description": "Optional compressed custom logo data URL",
+          "maxLength": 350000
+        },
+        "sealDataUrl": {
+          "type": "string",
+          "description": "Optional compressed custom seal data URL",
+          "maxLength": 350000
+        },
+        "invoiceSeq": {
+          "type": "number",
+          "description": "Next auto-incrementing invoice sequence number"
+        },
+        "quotationSeq": {
+          "type": "number",
+          "description": "Next auto-incrementing quotation sequence number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated"
+        }
+      },
+      "required": [
+        "ownerId",
+        "companyName",
+        "address",
+        "gstin",
+        "phone",
+        "email",
+        "bank",
+        "logoDataUrl",
+        "sealDataUrl",
+        "invoiceSeq",
+        "quotationSeq",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Cloud-synced GST Tax Invoices and Quotations owned by a specific authenticated user."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Cloud-synced customer directory entries owned by a specific authenticated user."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Cloud-synced company profile, branding assets, and numbering counters (settingId = 'company')."
+    }
+  }
+}
