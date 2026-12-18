@@ -54,9 +54,10 @@ service cloud.firestore {
     function isValidItem(it) {
       return it is map
         && it.keys().hasAll(['description', 'image', 'qty', 'unitPrice'])
-        && it.keys().hasOnly(['description', 'image', 'qty', 'unitPrice'])
+        && it.keys().hasOnly(['description', 'image', 'qty', 'unitPrice', 'hsn'])
         && it.description is string && it.description.size() <= 2000
         && it.image is string && it.image.size() <= 250000
+        && (!('hsn' in it) || (it.hsn is string && it.hsn.size() <= 8))
         && (it.qty is number || (it.qty is string && it.qty.size() <= 24))
         && (it.unitPrice is number || (it.unitPrice is string && it.unitPrice.size() <= 24));
     }
@@ -138,6 +139,7 @@ service cloud.firestore {
           'sourceQuotationId', 'sourceQuotationNumber',
           'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
           'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal',
+          'gstMode', 'priceMode', 'placeOfSupply',
           'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id == docId
@@ -163,19 +165,23 @@ service cloud.firestore {
         && data.taxTotal is number && data.taxTotal >= 0
         && data.roundOff is number && data.roundOff >= -1 && data.roundOff <= 1
         && data.grandTotal is number && data.grandTotal >= 0
+        && (!('gstMode' in data) || data.gstMode in ['none', 'gst'])
+        && (!('priceMode' in data) || data.priceMode in ['exclusive', 'inclusive'])
+        && (!('placeOfSupply' in data) || (data.placeOfSupply is string && data.placeOfSupply.size() <= 40))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidCustomer(data, userId, customerId) {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'address', 'gstin', 'contact', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ownerId', 'name', 'address', 'gstin', 'contact', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'address', 'gstin', 'contact', 'state', 'createdAt', 'updatedAt'])
         && data.id is string && data.id == customerId
         && data.ownerId is string && data.ownerId == userId
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
         && data.address is string && data.address.size() <= 1000
         && data.gstin is string && data.gstin.size() <= 32
         && data.contact is string && data.contact.size() <= 200
+        && (!('state' in data) || (data.state is string && data.state.size() <= 40))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -187,7 +193,10 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'companyName', 'address', 'gstin', 'phone', 'email',
-          'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+          'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq',
+          'gstRegistered', 'gstEffectiveDate', 'companyStateCode', 'footerNote',
+          'numberingStyle', 'invoiceSeqByFy', 'quotationSeqByFy',
+          'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == userId
         && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 200
@@ -200,6 +209,13 @@ service cloud.firestore {
         && data.sealDataUrl is string && data.sealDataUrl.size() <= 350000
         && data.invoiceSeq is int && data.invoiceSeq >= 1 && data.invoiceSeq <= 1000000
         && data.quotationSeq is int && data.quotationSeq >= 1 && data.quotationSeq <= 1000000
+        && (!('gstRegistered' in data) || data.gstRegistered is bool)
+        && (!('gstEffectiveDate' in data) || (data.gstEffectiveDate is string && data.gstEffectiveDate.size() <= 20))
+        && (!('companyStateCode' in data) || (data.companyStateCode is string && data.companyStateCode.size() <= 40))
+        && (!('footerNote' in data) || (data.footerNote is string && data.footerNote.size() <= 300))
+        && (!('numberingStyle' in data) || data.numberingStyle in ['simple', 'fy'])
+        && (!('invoiceSeqByFy' in data) || (data.invoiceSeqByFy is map && data.invoiceSeqByFy.size() <= 50))
+        && (!('quotationSeqByFy' in data) || (data.quotationSeqByFy is map && data.quotationSeqByFy.size() <= 50))
         && data.updatedAt is timestamp;
     }
 
@@ -231,7 +247,8 @@ service cloud.firestore {
             'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
             'sourceQuotationId', 'sourceQuotationNumber',
             'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
-            'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal', 'updatedAt'
+            'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal',
+            'gstMode', 'priceMode', 'placeOfSupply', 'updatedAt'
           ]);
 
         allow delete: if isOwner(userId) && isValidId(docId);
@@ -255,7 +272,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'address', 'gstin', 'contact', 'updatedAt'
+            'name', 'address', 'gstin', 'contact', 'state', 'updatedAt'
           ]);
 
         allow delete: if isOwner(userId) && isValidId(customerId);
@@ -277,7 +294,9 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'companyName', 'address', 'gstin', 'phone', 'email',
-            'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+            'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq',
+            'gstRegistered', 'gstEffectiveDate', 'companyStateCode', 'footerNote',
+            'numberingStyle', 'invoiceSeqByFy', 'quotationSeqByFy', 'updatedAt'
           ]);
 
         allow delete: if isOwner(userId) && settingId == 'company';

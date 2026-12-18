@@ -115,6 +115,21 @@
           "type": "number",
           "description": "Final total in INR"
         },
+        "gstMode": {
+          "type": "string",
+          "description": "Document-level GST registration mode decided at creation ('none' or 'gst')",
+          "enum": ["none", "gst"]
+        },
+        "priceMode": {
+          "type": "string",
+          "description": "Tax pricing mode ('exclusive' adds GST on top, 'inclusive' backs GST out)",
+          "enum": ["exclusive", "inclusive"]
+        },
+        "placeOfSupply": {
+          "type": "string",
+          "description": "GST Place of Supply state code and name (e.g. '33-Tamil Nadu')",
+          "maxLength": 40
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -193,6 +208,11 @@
           "description": "Client phone number or email",
           "maxLength": 200
         },
+        "state": {
+          "type": "string",
+          "description": "Saved client GST state / Place of Supply (e.g. '33-Tamil Nadu')",
+          "maxLength": 40
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -217,7 +237,7 @@
     },
     "CompanySettings": {
       "title": "CompanySettings",
-      "description": "User's synced company header/footer details, bank details, custom logo/seal data URLs, and document number counters.",
+      "description": "User's synced company header/footer details, bank details, GST registration mode, custom logo/seal data URLs, and document number counters.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -273,6 +293,38 @@
         "quotationSeq": {
           "type": "number",
           "description": "Next auto-incrementing quotation sequence number"
+        },
+        "gstRegistered": {
+          "type": "boolean",
+          "description": "Whether company has received and enabled GST registration"
+        },
+        "gstEffectiveDate": {
+          "type": "string",
+          "description": "ISO date from which GST bills apply",
+          "maxLength": 20
+        },
+        "companyStateCode": {
+          "type": "string",
+          "description": "Two-digit GST state code (default '33' Tamil Nadu)",
+          "maxLength": 40
+        },
+        "footerNote": {
+          "type": "string",
+          "description": "Optional footer note displayed on bills (e.g. 'GST registration in process')",
+          "maxLength": 300
+        },
+        "numberingStyle": {
+          "type": "string",
+          "description": "Document numbering style ('simple' INV-001 or 'fy' INV/26-27/001)",
+          "enum": ["simple", "fy"]
+        },
+        "invoiceSeqByFy": {
+          "type": "object",
+          "description": "Map of financial year short key to next invoice sequence number"
+        },
+        "quotationSeqByFy": {
+          "type": "object",
+          "description": "Map of financial year short key to next quotation sequence number"
         },
         "updatedAt": {
           "type": "string",
