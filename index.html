@@ -222,6 +222,21 @@
       display: inline-block;
     }
 
+    .doc-tab:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .doc-tab:disabled:hover {
+      background: transparent;
+      color: var(--md-on-surface-variant);
+    }
+
+    .doc-tab.active:disabled:hover {
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+    }
+
     /* Material 3 Buttons */
     .topbar-actions {
       display: flex;
@@ -2059,6 +2074,21 @@
       color: #991b1b;
     }
 
+    .dash-banner.warning {
+      border-color: #fcd34d;
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .inline-field-warning {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--md-danger);
+      margin-top: 4px;
+      line-height: 1.3;
+      text-align: left;
+    }
+
     .dash-banner-actions {
       display: flex;
       align-items: center;
@@ -2287,6 +2317,12 @@
       color: #475569;
     }
 
+    .editor-context-badge.not-saved {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
     .editor-context-actions {
       display: flex;
       align-items: center;
@@ -2508,6 +2544,48 @@
       border: 1px solid var(--md-outline-variant);
       background: var(--md-surface);
       color: var(--md-on-surface);
+    }
+
+    .pay-toggle-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--md-outline-variant);
+      background: var(--md-surface-container-low);
+      gap: 2px;
+    }
+
+    .pay-toggle-btn {
+      height: 24px;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--radius-full);
+      background: transparent;
+      color: var(--md-ink-muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+    }
+
+    .pay-toggle-btn:hover {
+      color: var(--md-on-surface);
+      background: rgba(15, 23, 42, 0.05);
+    }
+
+    .pay-toggle-btn.active.unpaid {
+      background: #fee2e2;
+      color: #991b1b;
+      box-shadow: 0 1px 2px rgba(153, 27, 27, 0.12);
+    }
+
+    .pay-toggle-btn.active.paid {
+      background: #dcfce7;
+      color: #166534;
+      box-shadow: 0 1px 2px rgba(22, 101, 52, 0.12);
     }
 
     .kpi-card.highlight-paid {
@@ -2811,6 +2889,7 @@
       </div>
       <div class="dash-hero-actions">
         <button type="button" id="btnDashResumeDraft" class="btn btn-ghost hidden">Resume Draft</button>
+        <button type="button" id="btnDashDiscardDraft" class="btn btn-ghost hidden" style="color: var(--md-danger);">Discard draft</button>
         <div class="excel-export-group">
           <select id="exportScopeSelect" class="status-select" aria-label="Excel Export Scope">
             <option value="filtered">Current Filter</option>
@@ -2928,6 +3007,10 @@
       </div>
 
       <div id="dashDocsContainer" class="dash-table-wrap"></div>
+      <div id="dashLoadMoreWrap" class="hidden" style="padding: 14px 18px; border-top: 1px solid var(--md-outline-variant); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <span id="dashPaginationMeta" style="font-size: 12.5px; color: var(--md-ink-muted);"></span>
+        <button type="button" id="btnDashLoadMore" class="btn btn-tonal btn-sm">Load more</button>
+      </div>
     </div>
   </section>
 
@@ -2942,9 +3025,13 @@
       </div>
       <div class="editor-context-actions">
         <div class="editor-status-controls">
-          <button type="button" id="editorPaymentToggle" class="web-status-pill unpaid" title="Toggle Paid or Unpaid status (Web App Only)">
-            Unpaid
-          </button>
+          <div id="editorPaymentWrap" style="display: inline-flex; align-items: center; gap: 6px;">
+            <span class="editor-inline-label">Payment:</span>
+            <div class="pay-toggle-group" role="group" aria-label="Invoice Payment Status (Web App Only)">
+              <button type="button" id="btnPayUnpaid" class="pay-toggle-btn unpaid active" aria-pressed="true">Unpaid</button>
+              <button type="button" id="btnPayPaid" class="pay-toggle-btn paid" aria-pressed="false">Paid ✓</button>
+            </div>
+          </div>
           <div id="editorApprovalWrap" class="hidden" style="display: inline-flex; align-items: center; gap: 6px;">
             <span class="editor-inline-label">Quote Status:</span>
             <select id="editorApprovalSelect" class="status-select" aria-label="Quotation Approval Status">
@@ -2962,6 +3049,26 @@
         <button type="button" id="btnContextSave" class="btn btn-primary btn-sm">Save Now</button>
       </div>
     </div>
+
+    <div id="remoteConflictBanner" class="dash-banner warning no-print hidden" role="alert" style="width: 100%; max-width: 210mm; margin-bottom: 12px;">
+      <div>
+        <strong>Remote Update Detected:</strong> This bill was changed on another device.
+      </div>
+      <div class="dash-banner-actions">
+        <button type="button" id="btnReloadRemoteDoc" class="btn btn-primary btn-sm">Reload</button>
+        <button type="button" id="btnKeepEditingRemote" class="btn btn-ghost btn-sm">Dismiss</button>
+      </div>
+    </div>
+
+    <div id="companyGstinWarningBanner" class="dash-banner danger no-print hidden" role="alert" style="width: 100%; max-width: 210mm; margin-bottom: 12px;">
+      <div>
+        <strong>Company GSTIN Missing:</strong> Add your Company GSTIN in Company Details before printing or exporting GST Tax Invoices.
+      </div>
+      <div class="dash-banner-actions">
+        <button type="button" id="btnOpenCompanyForGstin" class="btn btn-sm">Company Settings</button>
+      </div>
+    </div>
+
     <article class="a4-sheet" id="documentSheet">
       <!-- 1. COMPANY HEADER & DOCUMENT TITLE -->
       <header class="doc-header">
@@ -2992,6 +3099,7 @@
             <label class="doc-meta-label" for="docNumber" id="docNumberLabel">Invoice No.</label>
             <div>
               <input type="text" id="docNumber" class="doc-input meta-input tabular" placeholder="INV-001" />
+              <div id="docNumberWarning" class="inline-field-warning no-print hidden" role="alert">Duplicate document number already in use.</div>
               <div class="print-mirror meta-mirror tabular" id="printDocNumber"></div>
             </div>
 
@@ -3032,6 +3140,7 @@
           <div class="field-group gst-only" id="fgCustomerGstin">
             <label class="field-label" for="customerGstin">Client GSTIN (Optional)</label>
             <input type="text" id="customerGstin" class="doc-input tabular" placeholder="e.g. 29ABCDE1234F1Z5" />
+            <div id="customerGstinError" class="inline-field-warning no-print hidden" role="alert">Invalid GSTIN format (15 characters, e.g. 29ABCDE1234F1Z5).</div>
             <div class="print-mirror tabular" id="printCustomerGstin"></div>
           </div>
 
@@ -3259,7 +3368,8 @@
 
       <div class="field-group">
         <label class="field-label" for="cfgGstin">Company GSTIN (GST Invoice only)</label>
-        <input type="text" id="cfgGstin" class="doc-input tabular" />
+        <input type="text" id="cfgGstin" class="doc-input tabular" placeholder="e.g. 33ABCDE1234F1Z5" />
+        <div id="cfgGstinError" class="inline-field-warning hidden" role="alert">Invalid GSTIN format (15 characters, e.g. 33ABCDE1234F1Z5).</div>
       </div>
 
       <div class="field-group">
@@ -3351,6 +3461,39 @@
     </div>
   </div>
 
+  <!-- Generic Confirmation Modal (screen only) -->
+  <div id="appConfirmModal" class="install-modal-backdrop no-print hidden" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
+    <div class="install-modal">
+      <div class="install-modal-header">
+        <h2 id="appConfirmTitle" class="install-modal-title">Confirm Action</h2>
+        <button type="button" id="btnCloseAppConfirm" class="btn btn-ghost btn-sm" aria-label="Close">Close</button>
+      </div>
+      <p id="appConfirmMessage" style="margin: 0 0 18px; font-size: 13.5px; line-height: 1.55; color: var(--md-on-surface-variant);"></p>
+      <div class="install-modal-footer" style="gap: 8px;">
+        <button type="button" id="btnCancelAppConfirm" class="btn btn-ghost btn-sm">Cancel</button>
+        <button type="button" id="btnOkAppConfirm" class="btn btn-primary btn-sm">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Missing Company GSTIN Print/PDF Warning Modal (screen only) -->
+  <div id="gstinBlockModal" class="install-modal-backdrop no-print hidden" role="dialog" aria-modal="true" aria-labelledby="gstinBlockTitle">
+    <div class="install-modal">
+      <div class="install-modal-header">
+        <h2 id="gstinBlockTitle" class="install-modal-title">Company GSTIN is Empty</h2>
+        <button type="button" id="btnCloseGstinModal" class="btn btn-ghost btn-sm" aria-label="Close">Close</button>
+      </div>
+      <p style="margin: 0 0 18px; font-size: 13.5px; line-height: 1.55; color: var(--md-on-surface-variant);">
+        Your Company GSTIN is currently empty in Company Settings. Tax Invoices normally require your GSTIN before printing or exporting PDF.
+      </p>
+      <div class="install-modal-footer" style="gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="btnOpenCompanyFromGstinModal" class="btn btn-tonal btn-sm">Add Company GSTIN</button>
+        <button type="button" id="btnCancelGstinModal" class="btn btn-ghost btn-sm">Cancel</button>
+        <button type="button" id="btnContinueWithoutGstin" class="btn btn-primary btn-sm">Continue anyway</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Material 3 Snackbar -->
   <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
 
@@ -3368,9 +3511,13 @@
     } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
     import {
       getFirestore,
+      initializeFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
       doc,
       collection,
       query,
+      orderBy,
       where,
       limit,
       getDoc,
@@ -3379,6 +3526,8 @@
       setDoc,
       updateDoc,
       deleteDoc,
+      writeBatch,
+      runTransaction,
       onSnapshot,
       serverTimestamp
     } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
@@ -3397,7 +3546,16 @@
 
     const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(firebaseApp);
-    const db = getFirestore(firebaseApp);
+    let db;
+    try {
+      db = initializeFirestore(firebaseApp, {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager()
+        })
+      });
+    } catch (e) {
+      db = getFirestore(firebaseApp);
+    }
 
     const OperationType = {
       CREATE: 'create',
@@ -3408,7 +3566,77 @@
       WRITE: 'write'
     };
 
-    function handleFirestoreError(error, operationType, path) {
+    function withWriteTimeout(promise, ms = 10000) {
+      let timer = null;
+      const timeoutPromise = new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ timedOut: true }), ms);
+      });
+      return Promise.race([
+        promise.then((value) => ({ timedOut: false, value })),
+        timeoutPromise
+      ]).finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+    }
+
+    function summarizePayloadShape(obj) {
+      if (!obj || typeof obj !== 'object') return obj;
+      const out = {};
+      Object.keys(obj).forEach((k) => {
+        const v = obj[k];
+        if (typeof v === 'string') {
+          out[k] = v.startsWith('data:') ? `[dataUrl length=${v.length}]` : `string(len=${v.length})`;
+        } else if (Array.isArray(v)) {
+          out[k] = `array(len=${v.length})${v.length && typeof v[0] === 'object' ? '[' + Object.keys(v[0]).join(',') + ']' : ''}`;
+        } else if (v && typeof v === 'object') {
+          out[k] = summarizePayloadShape(v);
+        } else {
+          out[k] = `${typeof v}(${String(v)})`;
+        }
+      });
+      return out;
+    }
+
+    async function probeSettingsWriteAccess(uid) {
+      try {
+        const settingsRef = doc(db, 'users', uid, 'settings', 'company');
+        const co = getCompanyDetails();
+        const counters = getCounters();
+        const probePayload = {
+          ownerId: uid,
+          companyName: String(co.companyName || COMPANY_CONFIG.companyName).slice(0, 200),
+          address: String(co.address || '').slice(0, 1000),
+          gstin: String(co.gstin || '').slice(0, 32),
+          phone: String(co.phone || '').slice(0, 64),
+          email: String(co.email || '').slice(0, 200),
+          bank: {
+            bankName: String(co.bank?.bankName || '').slice(0, 150),
+            accountNo: String(co.bank?.accountNo || '').slice(0, 64),
+            branch: String(co.bank?.branch || '').slice(0, 150),
+            ifsc: String(co.bank?.ifsc || '').slice(0, 32),
+            gpay: String(co.bank?.gpay || '').slice(0, 64)
+          },
+          logoDataUrl: String(cloudCompany?.logoDataUrl || '').slice(0, 350000),
+          sealDataUrl: String(cloudCompany?.sealDataUrl || '').slice(0, 350000),
+          invoiceSeq: Math.max(1, Math.floor(Number(counters.invoice) || 1)),
+          quotationSeq: Math.max(1, Math.floor(Number(counters.quotation) || 1)),
+          updatedAt: serverTimestamp()
+        };
+        const res = await withWriteTimeout(setDoc(settingsRef, probePayload), 6000);
+        if (res && !res.timedOut) {
+          cloudCompany = probePayload;
+          cloudCompanyExists = true;
+        }
+        return { ok: true };
+      } catch (probeErr) {
+        const pCode = probeErr && probeErr.code ? String(probeErr.code) : '';
+        const pMsg = (probeErr instanceof Error ? probeErr.message : String(probeErr)).toLowerCase();
+        const denied = pCode === 'permission-denied' || pMsg.includes('missing or insufficient permissions');
+        return { ok: false, denied };
+      }
+    }
+
+    async function handleFirestoreError(error, operationType, path, payloadShapeContext = null) {
       const code = error && error.code ? String(error.code) : '';
       const message = error instanceof Error ? error.message : String(error);
       const lower = message.toLowerCase();
@@ -3423,14 +3651,38 @@
         operationType,
         path
       };
-      console.error('Firestore Error: ', JSON.stringify(errInfo));
-
       if (code === 'unauthenticated' || code.startsWith('auth/') || lower.includes('unauthenticated')) {
+        console.warn('Firestore Auth Notice:', JSON.stringify(errInfo));
         showToast('Your sign-in session expired. Please sign in again.', 5000);
         return;
       }
 
       if (code === 'permission-denied' || lower.includes('missing or insufficient permissions')) {
+        const uid = auth.currentUser?.uid;
+        const isDocOrCustWrite = uid && (path.includes('/documents/') || path.includes('/customers/')) &&
+          operationType !== OperationType.LIST && operationType !== OperationType.GET && operationType !== OperationType.DELETE;
+
+        if (isDocOrCustWrite) {
+          const probe = await probeSettingsWriteAccess(uid);
+          if (probe.ok) {
+            const rulesBanner = document.getElementById('rulesAlertBanner');
+            if (rulesBanner) rulesBanner.classList.add('hidden');
+            console.error(
+              "Firestore validation rejected payload shape:",
+              JSON.stringify(summarizePayloadShape(payloadShapeContext)),
+              errInfo
+            );
+            showToast("Couldn't save: data rejected by validation", 5000);
+            return;
+          }
+          if (!probe.denied) {
+            console.warn('Firestore validation probe inconclusive:', JSON.stringify(errInfo));
+            showToast("Couldn't save: data rejected by validation", 5000);
+            return;
+          }
+        }
+
+        console.warn('Firestore Rules Notice (publish firestore.rules in Firebase Console):', JSON.stringify(errInfo));
         const rulesBanner = document.getElementById('rulesAlertBanner');
         if (rulesBanner) rulesBanner.classList.remove('hidden');
         showToast('Cloud permission denied. Click "Copy Rules" at the top and publish in Firebase Console -> Firestore -> Rules.', 6000);
@@ -3438,10 +3690,12 @@
       }
 
       if (code === 'unavailable' || lower.includes('offline')) {
-        showToast('Network unavailable — changes remain saved locally on this device.', 4000);
+        console.warn('Firestore Offline Notice:', JSON.stringify(errInfo));
+        showToast('Offline – will sync when online', 4000);
         return;
       }
 
+      console.error('Firestore Error: ', JSON.stringify(errInfo));
       showToast(`Cloud sync error: ${message}`, 4500);
     }
 
@@ -3450,7 +3704,7 @@
         await getDocFromServer(doc(db, 'test', 'connection'));
       } catch (error) {
         if (error instanceof Error && error.message.includes('the client is offline')) {
-          console.error('Please check your Firebase configuration.');
+          console.warn('Please check your Firebase configuration.');
         }
       }
     }
@@ -3459,90 +3713,285 @@
     const FIRESTORE_RULES_TEXT = `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} { allow read, write: if false; }
-    function isSignedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
-    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
-    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\\\-]+$'); }
-    function incoming() { return request.resource.data; }
-    function existing() { return resource.data; }
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HARDENED PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
     function isValidCustomerMap(c) {
-      return c is map && c.keys().hasAll(['name', 'address', 'gstin', 'contact']) && c.keys().hasOnly(['name', 'address', 'gstin', 'contact'])
-        && c.name is string && c.name.size() <= 200 && c.address is string && c.address.size() <= 1000
-        && c.gstin is string && c.gstin.size() <= 32 && c.contact is string && c.contact.size() <= 200;
+      return c is map
+        && c.keys().hasAll(['name', 'address', 'gstin', 'contact'])
+        && c.keys().hasOnly(['name', 'address', 'gstin', 'contact'])
+        && c.name is string && c.name.size() <= 200
+        && c.address is string && c.address.size() <= 1000
+        && c.gstin is string && c.gstin.size() <= 32
+        && c.contact is string && c.contact.size() <= 200;
     }
+
     function isValidBankMap(b) {
-      return b is map && b.keys().hasAll(['bankName', 'accountNo', 'branch', 'ifsc', 'gpay']) && b.keys().hasOnly(['bankName', 'accountNo', 'branch', 'ifsc', 'gpay'])
-        && b.bankName is string && b.bankName.size() <= 150 && b.accountNo is string && b.accountNo.size() <= 64
-        && b.branch is string && b.branch.size() <= 150 && b.ifsc is string && b.ifsc.size() <= 32 && b.gpay is string && b.gpay.size() <= 64;
+      return b is map
+        && b.keys().hasAll(['bankName', 'accountNo', 'branch', 'ifsc', 'gpay'])
+        && b.keys().hasOnly(['bankName', 'accountNo', 'branch', 'ifsc', 'gpay'])
+        && b.bankName is string && b.bankName.size() <= 150
+        && b.accountNo is string && b.accountNo.size() <= 64
+        && b.branch is string && b.branch.size() <= 150
+        && b.ifsc is string && b.ifsc.size() <= 32
+        && b.gpay is string && b.gpay.size() <= 64;
     }
+
+    function isValidItem(it) {
+      return it is map
+        && it.keys().hasAll(['description', 'image', 'qty', 'unitPrice'])
+        && it.keys().hasOnly(['description', 'image', 'qty', 'unitPrice'])
+        && it.description is string && it.description.size() <= 2000
+        && it.image is string && it.image.size() <= 250000
+        && (it.qty is number || (it.qty is string && it.qty.size() <= 24))
+        && (it.unitPrice is number || (it.unitPrice is string && it.unitPrice.size() <= 24));
+    }
+
     function isValidItemsList(items) {
-      return items is list && items.size() >= 1 && items.size() <= 100 && items[0] is map
-        && items[0].keys().hasAll(['description', 'image', 'qty', 'unitPrice']) && items[0].keys().hasOnly(['description', 'image', 'qty', 'unitPrice'])
-        && items[0].description is string && items[0].description.size() <= 2000 && items[0].image is string && items[0].image.size() <= 250000
-        && (items[0].qty is number || (items[0].qty is string && items[0].qty.size() <= 24))
-        && (items[0].unitPrice is number || (items[0].unitPrice is string && items[0].unitPrice.size() <= 24));
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 25
+        && isValidItem(items[0])
+        && (items.size() <= 1 || isValidItem(items[1]))
+        && (items.size() <= 2 || isValidItem(items[2]))
+        && (items.size() <= 3 || isValidItem(items[3]))
+        && (items.size() <= 4 || isValidItem(items[4]))
+        && (items.size() <= 5 || isValidItem(items[5]))
+        && (items.size() <= 6 || isValidItem(items[6]))
+        && (items.size() <= 7 || isValidItem(items[7]))
+        && (items.size() <= 8 || isValidItem(items[8]))
+        && (items.size() <= 9 || isValidItem(items[9]))
+        && (items.size() <= 10 || isValidItem(items[10]))
+        && (items.size() <= 11 || isValidItem(items[11]))
+        && (items.size() <= 12 || isValidItem(items[12]))
+        && (items.size() <= 13 || isValidItem(items[13]))
+        && (items.size() <= 14 || isValidItem(items[14]))
+        && (items.size() <= 15 || isValidItem(items[15]))
+        && (items.size() <= 16 || isValidItem(items[16]))
+        && (items.size() <= 17 || isValidItem(items[17]))
+        && (items.size() <= 18 || isValidItem(items[18]))
+        && (items.size() <= 19 || isValidItem(items[19]))
+        && (items.size() <= 20 || isValidItem(items[20]))
+        && (items.size() <= 21 || isValidItem(items[21]))
+        && (items.size() <= 22 || isValidItem(items[22]))
+        && (items.size() <= 23 || isValidItem(items[23]))
+        && (items.size() <= 24 || isValidItem(items[24]));
     }
+
+    function isValidProjectRow(row) {
+      return row is map
+        && row.keys().hasAll(['description'])
+        && row.keys().hasOnly(['description'])
+        && row.description is string && row.description.size() <= 2000;
+    }
+
     function isValidProjectRowsList(rows) {
-      return rows is list && rows.size() >= 1 && rows.size() <= 50 && rows[0] is map
-        && rows[0].keys().hasAll(['description']) && rows[0].keys().hasOnly(['description'])
-        && rows[0].description is string && rows[0].description.size() <= 2000;
+      return rows is list
+        && rows.size() >= 1
+        && rows.size() <= 15
+        && isValidProjectRow(rows[0])
+        && (rows.size() <= 1 || isValidProjectRow(rows[1]))
+        && (rows.size() <= 2 || isValidProjectRow(rows[2]))
+        && (rows.size() <= 3 || isValidProjectRow(rows[3]))
+        && (rows.size() <= 4 || isValidProjectRow(rows[4]))
+        && (rows.size() <= 5 || isValidProjectRow(rows[5]))
+        && (rows.size() <= 6 || isValidProjectRow(rows[6]))
+        && (rows.size() <= 7 || isValidProjectRow(rows[7]))
+        && (rows.size() <= 8 || isValidProjectRow(rows[8]))
+        && (rows.size() <= 9 || isValidProjectRow(rows[9]))
+        && (rows.size() <= 10 || isValidProjectRow(rows[10]))
+        && (rows.size() <= 11 || isValidProjectRow(rows[11]))
+        && (rows.size() <= 12 || isValidProjectRow(rows[12]))
+        && (rows.size() <= 13 || isValidProjectRow(rows[13]))
+        && (rows.size() <= 14 || isValidProjectRow(rows[14]));
     }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS
+    // =========================================================================
     function isValidDocument(data, userId, docId) {
-      return data.keys().hasAll(['id', 'ownerId', 'docType', 'docNumber', 'docDate', 'status', 'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber', 'sourceQuotationId', 'sourceQuotationNumber', 'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate', 'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ownerId', 'docType', 'docNumber', 'docDate', 'status', 'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber', 'sourceQuotationId', 'sourceQuotationNumber', 'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate', 'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal', 'createdAt', 'updatedAt'])
-        && data.id is string && data.id == docId && data.ownerId is string && data.ownerId == userId
-        && data.docType in ['invoice', 'quotation'] && data.docNumber is string && data.docNumber.size() <= 64
-        && data.docDate is string && data.docDate.size() <= 20 && data.status in ['draft', 'saved', 'converted']
+      return data.keys().hasAll([
+          'id', 'ownerId', 'docType', 'docNumber', 'docDate', 'status',
+          'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
+          'sourceQuotationId', 'sourceQuotationNumber',
+          'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
+          'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'docType', 'docNumber', 'docDate', 'status',
+          'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
+          'sourceQuotationId', 'sourceQuotationNumber',
+          'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
+          'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId
+        && data.ownerId is string && data.ownerId == userId
+        && data.docType in ['invoice', 'quotation']
+        && data.docNumber is string && data.docNumber.size() <= 64
+        && data.docDate is string && data.docDate.size() <= 20
+        && data.status in ['draft', 'saved', 'converted']
         && data.approvalStatus in ['pending', 'approved', 'declined', 'cancelled']
         && data.paymentStatus in ['unpaid', 'paid']
         && data.convertedInvoiceId is string && data.convertedInvoiceId.size() <= 128
         && data.convertedInvoiceNumber is string && data.convertedInvoiceNumber.size() <= 64
         && data.sourceQuotationId is string && data.sourceQuotationId.size() <= 128
         && data.sourceQuotationNumber is string && data.sourceQuotationNumber.size() <= 64
-        && isValidCustomerMap(data.customer) && isValidProjectRowsList(data.projectRows) && isValidItemsList(data.items)
-        && data.gstRateMode is string && data.gstRateMode.size() <= 16 && data.customGstRate is number && data.customGstRate >= 0 && data.customGstRate <= 100
-        && data.taxType in ['intra', 'inter'] && data.terms is string && data.terms.size() <= 4000
-        && data.subtotal is number && data.subtotal >= 0 && data.taxTotal is number && data.taxTotal >= 0 && data.grandTotal is number && data.grandTotal >= 0
-        && data.createdAt is timestamp && data.updatedAt is timestamp;
+        && isValidCustomerMap(data.customer)
+        && isValidProjectRowsList(data.projectRows)
+        && isValidItemsList(data.items)
+        && data.gstRateMode is string && data.gstRateMode.size() <= 16
+        && data.customGstRate is number && data.customGstRate >= 0 && data.customGstRate <= 100
+        && data.taxType in ['intra', 'inter']
+        && data.terms is string && data.terms.size() <= 4000
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxTotal is number && data.taxTotal >= 0
+        && data.roundOff is number && data.roundOff >= -1 && data.roundOff <= 1
+        && data.grandTotal is number && data.grandTotal >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
+
     function isValidCustomer(data, userId, customerId) {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'address', 'gstin', 'contact', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['id', 'ownerId', 'name', 'address', 'gstin', 'contact', 'createdAt', 'updatedAt'])
-        && data.id is string && data.id == customerId && data.ownerId is string && data.ownerId == userId
+        && data.id is string && data.id == customerId
+        && data.ownerId is string && data.ownerId == userId
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
-        && data.address is string && data.address.size() <= 1000 && data.gstin is string && data.gstin.size() <= 32 && data.contact is string && data.contact.size() <= 200
-        && data.createdAt is timestamp && data.updatedAt is timestamp;
-    }
-    function isValidCompanySettings(data, userId) {
-      return data.keys().hasAll(['ownerId', 'companyName', 'address', 'gstin', 'phone', 'email', 'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'companyName', 'address', 'gstin', 'phone', 'email', 'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == userId && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 200
-        && data.address is string && data.address.size() <= 1000 && data.gstin is string && data.gstin.size() <= 32 && data.phone is string && data.phone.size() <= 64 && data.email is string && data.email.size() <= 200
-        && isValidBankMap(data.bank) && data.logoDataUrl is string && data.logoDataUrl.size() <= 350000 && data.sealDataUrl is string && data.sealDataUrl.size() <= 350000
-        && data.invoiceSeq is int && data.invoiceSeq >= 1 && data.invoiceSeq <= 1000000 && data.quotationSeq is int && data.quotationSeq >= 1 && data.quotationSeq <= 1000000
+        && data.address is string && data.address.size() <= 1000
+        && data.gstin is string && data.gstin.size() <= 32
+        && data.contact is string && data.contact.size() <= 200
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
+
+    function isValidCompanySettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'companyName', 'address', 'gstin', 'phone', 'email',
+          'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'address', 'gstin', 'phone', 'email',
+          'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 200
+        && data.address is string && data.address.size() <= 1000
+        && data.gstin is string && data.gstin.size() <= 32
+        && data.phone is string && data.phone.size() <= 64
+        && data.email is string && data.email.size() <= 200
+        && isValidBankMap(data.bank)
+        && data.logoDataUrl is string && data.logoDataUrl.size() <= 350000
+        && data.sealDataUrl is string && data.sealDataUrl.size() <= 350000
+        && data.invoiceSeq is int && data.invoiceSeq >= 1 && data.invoiceSeq <= 1000000
+        && data.quotationSeq is int && data.quotationSeq >= 1 && data.quotationSeq <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // USER-SCOPED COLLECTIONS
+    // =========================================================================
     match /users/{userId} {
       allow read, write: if false;
+
       match /documents/{docId} {
         allow get: if isOwner(userId) && isValidId(docId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isOwner(userId) && isValidId(docId) && isValidDocument(incoming(), userId, docId) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-        allow update: if isOwner(userId) && isValidId(docId) && isValidDocument(incoming(), userId, docId) && incoming().id == existing().id && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['docType', 'docNumber', 'docDate', 'status', 'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber', 'sourceQuotationId', 'sourceQuotationNumber', 'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate', 'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal', 'updatedAt']);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && isValidDocument(incoming(), userId, docId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && isValidDocument(incoming(), userId, docId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'docType', 'docNumber', 'docDate', 'status',
+            'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
+            'sourceQuotationId', 'sourceQuotationNumber',
+            'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
+            'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal', 'updatedAt'
+          ]);
+
         allow delete: if isOwner(userId) && isValidId(docId);
       }
+
       match /customers/{customerId} {
         allow get: if isOwner(userId) && isValidId(customerId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isOwner(userId) && isValidId(customerId) && isValidCustomer(incoming(), userId, customerId) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-        allow update: if isOwner(userId) && isValidId(customerId) && isValidCustomer(incoming(), userId, customerId) && incoming().id == existing().id && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'address', 'gstin', 'contact', 'updatedAt']);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(customerId)
+          && isValidCustomer(incoming(), userId, customerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(customerId)
+          && isValidCustomer(incoming(), userId, customerId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'address', 'gstin', 'contact', 'updatedAt'
+          ]);
+
         allow delete: if isOwner(userId) && isValidId(customerId);
       }
+
       match /settings/{settingId} {
         allow get: if isOwner(userId) && settingId == 'company';
         allow list: if false;
-        allow create: if isOwner(userId) && settingId == 'company' && isValidCompanySettings(incoming(), userId) && incoming().updatedAt == request.time;
-        allow update: if isOwner(userId) && settingId == 'company' && isValidCompanySettings(incoming(), userId) && incoming().ownerId == existing().ownerId && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'address', 'gstin', 'phone', 'email', 'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt']);
+
+        allow create: if isOwner(userId)
+          && settingId == 'company'
+          && isValidCompanySettings(incoming(), userId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && settingId == 'company'
+          && isValidCompanySettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'address', 'gstin', 'phone', 'email',
+            'bank', 'logoDataUrl', 'sealDataUrl', 'invoiceSeq', 'quotationSeq', 'updatedAt'
+          ]);
+
         allow delete: if isOwner(userId) && settingId == 'company';
       }
     }
@@ -3673,9 +4122,98 @@ service cloud.firestore {
     let toastTimer = null;
     let activePhotoItemIndex = null;
     let autoSaveTimer = null;
+    let draftSaveTimer = null;
     let isCloudSaving = false;
-    let pendingAutoSave = false;
+    let inFlightSaveCount = 0;
+    let saveQueue = Promise.resolve();
     let isHydratingEditor = false;
+    let cloudPhotoSizeBlocked = false;
+    let dashVisibleLimit = 100;
+    const DASH_PAGE_SIZE = 100;
+    let remoteConflictDoc = null;
+    let ignoredRemoteUpdatedAtMs = 0;
+    let pendingGstinContinueAction = null;
+    let pendingAppConfirmResolve = null;
+
+    const GSTIN_REGEX = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+    function isValidGstinFormat(value) {
+      const clean = String(value || '').trim().toUpperCase();
+      return clean === '' || GSTIN_REGEX.test(clean);
+    }
+
+    function updateCustomerGstinError() {
+      const el = document.getElementById('customerGstinError');
+      if (!el) return true;
+      const valid = isValidGstinFormat(state.customer?.gstin);
+      el.classList.toggle('hidden', valid);
+      return valid;
+    }
+
+    function updateCompanyGstinFieldError() {
+      const input = document.getElementById('cfgGstin');
+      const el = document.getElementById('cfgGstinError');
+      if (!input || !el) return true;
+      const clean = String(input.value || '').trim().toUpperCase();
+      input.value = clean;
+      const valid = isValidGstinFormat(clean);
+      el.classList.toggle('hidden', valid);
+      return valid;
+    }
+
+    function updateCompanyGstinWarning() {
+      const banner = document.getElementById('companyGstinWarningBanner');
+      if (!banner) return;
+      const co = getCompanyDetails();
+      const missing = state.docType === 'invoice' && !(co.gstin || '').trim();
+      banner.classList.toggle('hidden', !missing);
+    }
+
+    function openAppConfirm(title, message, confirmLabel = 'Continue') {
+      const modal = document.getElementById('appConfirmModal');
+      const titleEl = document.getElementById('appConfirmTitle');
+      const msgEl = document.getElementById('appConfirmMessage');
+      const okBtn = document.getElementById('btnOkAppConfirm');
+      if (!modal || !titleEl || !msgEl || !okBtn) {
+        return Promise.resolve(false);
+      }
+      if (pendingAppConfirmResolve) {
+        pendingAppConfirmResolve(false);
+        pendingAppConfirmResolve = null;
+      }
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = confirmLabel;
+      modal.classList.remove('hidden');
+      return new Promise((resolve) => {
+        pendingAppConfirmResolve = resolve;
+      });
+    }
+
+    function closeAppConfirm(result) {
+      const modal = document.getElementById('appConfirmModal');
+      if (modal) modal.classList.add('hidden');
+      if (pendingAppConfirmResolve) {
+        const res = pendingAppConfirmResolve;
+        pendingAppConfirmResolve = null;
+        res(Boolean(result));
+      }
+    }
+
+    function guardInvoiceGstinBeforeExport(targetDoc, onProceed) {
+      const docObj = targetDoc || state;
+      const co = getCompanyDetails();
+      if (docObj.docType === 'invoice' && !(co.gstin || '').trim()) {
+        pendingGstinContinueAction = onProceed;
+        const modal = document.getElementById('gstinBlockModal');
+        if (modal) {
+          modal.classList.remove('hidden');
+          return false;
+        }
+      }
+      onProceed();
+      return true;
+    }
 
     /* ========================================================================
        UTILITIES: SAFE LOCALSTORAGE, INDIAN CURRENCY & NUMBER-TO-WORDS
@@ -4061,12 +4599,18 @@ service cloud.firestore {
         return;
       }
 
+      const currentPhotoCount = state.items.filter((it) => Boolean(it && it.image)).length;
+      if (!state.items[itemIndex].image && currentPhotoCount >= 8) {
+        showToast('Maximum 8 product photos allowed per document. Remove an existing photo first.', 4200);
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = function (ev) {
         const dataUrl = ev.target.result;
         const img = new Image();
         img.onload = function () {
-          const maxDim = 340;
+          const maxDim = 240;
           const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(img.width * scale));
@@ -4075,13 +4619,29 @@ service cloud.firestore {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          let compressed = canvas.toDataURL('image/jpeg', 0.82);
-          if (compressed.length > 235000) {
-            compressed = canvas.toDataURL('image/jpeg', 0.65);
+          let compressed = canvas.toDataURL('image/jpeg', 0.6);
+
+          if (compressed.length > 52000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.45);
+          }
+          if (compressed.length > 52000) {
+            const smallScale = Math.min(1, 180 / Math.max(img.width || 1, img.height || 1));
+            canvas.width = Math.max(1, Math.round(img.width * smallScale));
+            canvas.height = Math.max(1, Math.round(img.height * smallScale));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            compressed = canvas.toDataURL('image/jpeg', 0.45);
+          }
+
+          if (compressed.length > 245000) {
+            showToast('Photo is too large even after compression. Please pick a smaller image.', 4200);
+            return;
           }
 
           if (!state.items[itemIndex]) return;
           state.items[itemIndex].image = compressed;
+          cloudPhotoSizeBlocked = false;
           renderItemsTable();
           markDirtyAndAutoSave();
           showToast('Product image added.');
@@ -4119,6 +4679,82 @@ service cloud.firestore {
       return formatDocNumber(type, seq);
     }
 
+    async function allocateDocNumberTransaction(uid, type, currentTypedNumber) {
+      const seqField = type === 'invoice' ? 'invoiceSeq' : 'quotationSeq';
+      const defaultPreview = getNextDocNumber(type);
+      const userCustomizedNumber =
+        Boolean(String(currentTypedNumber || '').trim()) &&
+        String(currentTypedNumber || '').trim() !== defaultPreview;
+
+      const parsedTypedMatch = String(currentTypedNumber || '').match(/(\d+)\s*$/);
+      const parsedTypedNum = parsedTypedMatch ? parseInt(parsedTypedMatch[1], 10) : 0;
+
+      const co = getCompanyDetails();
+      const counters = getCounters();
+      const settingsRef = doc(db, 'users', uid, 'settings', 'company');
+
+      try {
+        const txPromise = runTransaction(db, async (tx) => {
+          const snap = await tx.get(settingsRef);
+          const curData = snap.exists() ? snap.data() : null;
+          const baseSeq = Math.max(1, Number(curData ? curData[seqField] : counters[type]) || 1);
+          const allocatedSeq = userCustomizedNumber ? baseSeq : baseSeq;
+          const nextSeq = userCustomizedNumber
+            ? Math.max(baseSeq, (parsedTypedNum >= baseSeq ? parsedTypedNum + 1 : baseSeq))
+            : (baseSeq + 1);
+
+          const fullSettingsPayload = {
+            ownerId: uid,
+            companyName: String((curData?.companyName ?? co.companyName) || COMPANY_CONFIG.companyName).slice(0, 200),
+            address: String((curData?.address ?? co.address) || '').slice(0, 1000),
+            gstin: String((curData?.gstin ?? co.gstin) || '').slice(0, 32),
+            phone: String((curData?.phone ?? co.phone) || '').slice(0, 64),
+            email: String((curData?.email ?? co.email) || '').slice(0, 200),
+            bank: {
+              bankName: String((curData?.bank?.bankName ?? co.bank?.bankName) || '').slice(0, 150),
+              accountNo: String((curData?.bank?.accountNo ?? co.bank?.accountNo) || '').slice(0, 64),
+              branch: String((curData?.bank?.branch ?? co.bank?.branch) || '').slice(0, 150),
+              ifsc: String((curData?.bank?.ifsc ?? co.bank?.ifsc) || '').slice(0, 32),
+              gpay: String((curData?.bank?.gpay ?? co.bank?.gpay) || '').slice(0, 64)
+            },
+            logoDataUrl: String(curData?.logoDataUrl ?? (cloudCompany?.logoDataUrl || '')).slice(0, 350000),
+            sealDataUrl: String(curData?.sealDataUrl ?? (cloudCompany?.sealDataUrl || '')).slice(0, 350000),
+            invoiceSeq: Math.max(1, Math.floor(Number(type === 'invoice' ? nextSeq : (curData?.invoiceSeq ?? counters.invoice ?? 1)))),
+            quotationSeq: Math.max(1, Math.floor(Number(type === 'quotation' ? nextSeq : (curData?.quotationSeq ?? counters.quotation ?? 1)))),
+            updatedAt: serverTimestamp()
+          };
+
+          if (snap.exists()) {
+            tx.update(settingsRef, {
+              ...fullSettingsPayload
+            });
+          } else {
+            tx.set(settingsRef, fullSettingsPayload);
+          }
+
+          return { allocatedSeq, nextSeq, fullSettingsPayload };
+        });
+
+        const res = await withWriteTimeout(txPromise, 6000);
+        if (!res.timedOut && res.value) {
+          const { allocatedSeq, nextSeq, fullSettingsPayload } = res.value;
+          const nextCounters = { ...getCounters(), [type]: nextSeq };
+          writeStorage(STORAGE_KEYS.counters, nextCounters);
+          cloudCompany = fullSettingsPayload;
+          cloudCompanyExists = true;
+          return userCustomizedNumber ? String(currentTypedNumber).trim() : formatDocNumber(type, allocatedSeq);
+        }
+      } catch (err) {
+        console.warn('Sequence transaction fallback to local counter:', err);
+      }
+
+      // Offline or fallback path
+      const fallbackSeq = counters[type] || 1;
+      const nextLocalSeq = userCustomizedNumber && parsedTypedNum >= fallbackSeq ? parsedTypedNum + 1 : fallbackSeq + 1;
+      writeStorage(STORAGE_KEYS.counters, { ...counters, [type]: nextLocalSeq });
+      return userCustomizedNumber ? String(currentTypedNumber).trim() : formatDocNumber(type, fallbackSeq);
+    }
+
     async function bumpCounterIfNeeded(type, usedNumber) {
       const counters = getCounters();
       const currentSeq = counters[type] || 1;
@@ -4139,56 +4775,66 @@ service cloud.firestore {
     }
 
     /* ========================================================================
-       CALCULATIONS & LIVE TOTALS
+       CALCULATIONS & LIVE TOTALS (SINGLE SOURCE OF TRUTH)
        ======================================================================== */
-    function getActiveGstRate() {
-      if (state.docType !== 'invoice') return 0;
-      if (state.gstRateMode === 'custom') {
-        const custom = parseFloat(state.customGstRate);
-        return Number.isFinite(custom) && custom >= 0 ? custom : 0;
-      }
-      const rate = parseFloat(state.gstRateMode);
-      return Number.isFinite(rate) && rate >= 0 ? rate : 0;
+    function round2(n) {
+      return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
     }
 
-    function calculateTotals() {
+    function clampGstRate(raw) {
+      const num = parseFloat(raw);
+      if (!Number.isFinite(num)) return 0;
+      return Math.min(100, Math.max(0, num));
+    }
+
+    function getGstRateForDoc(docLike) {
+      if (!docLike || docLike.docType !== 'invoice') return 0;
+      if (docLike.gstRateMode === 'custom') {
+        return clampGstRate(docLike.customGstRate);
+      }
+      return clampGstRate(docLike.gstRateMode ?? '18');
+    }
+
+    function calculateDocTotals(docLike) {
       let subtotal = 0;
-      state.items.forEach((item) => {
-        const qty = parseFloat(item.qty);
-        const price = parseFloat(item.unitPrice);
-        if (Number.isFinite(qty) && Number.isFinite(price)) {
-          subtotal += qty * price;
-        }
+      ((docLike && docLike.items) || []).forEach((item) => {
+        const qRaw = parseFloat(item.qty);
+        const pRaw = parseFloat(item.unitPrice);
+        const qty = Number.isFinite(qRaw) ? Math.max(0, qRaw) : 0;
+        const price = Number.isFinite(pRaw) ? Math.max(0, pRaw) : 0;
+        subtotal = round2(subtotal + round2(qty * price));
       });
 
-      const rate = getActiveGstRate();
+      const isInvoice = docLike && docLike.docType === 'invoice';
+      const rate = getGstRateForDoc(docLike);
       let cgst = 0;
       let sgst = 0;
       let igst = 0;
+      let taxTotal = 0;
       let rawGrandTotal = subtotal;
       let roundOff = 0;
       let grandTotal = subtotal;
 
-      if (state.docType === 'invoice') {
-        const totalTax = (subtotal * rate) / 100;
-        if (state.taxType === 'intra') {
-          cgst = totalTax / 2;
-          sgst = totalTax / 2;
+      if (isInvoice) {
+        taxTotal = round2((subtotal * rate) / 100);
+        if (docLike.taxType === 'inter') {
+          igst = taxTotal;
         } else {
-          igst = totalTax;
+          cgst = round2(taxTotal / 2);
+          sgst = round2(taxTotal - cgst);
         }
-        rawGrandTotal = subtotal + totalTax;
+        rawGrandTotal = round2(subtotal + taxTotal);
         grandTotal = Math.round(rawGrandTotal);
-        roundOff = grandTotal - rawGrandTotal;
+        roundOff = round2(grandTotal - rawGrandTotal);
       } else {
-        grandTotal = subtotal;
+        grandTotal = round2(subtotal);
       }
 
-      return { subtotal, rate, cgst, sgst, igst, roundOff, grandTotal };
+      return { subtotal, rate, cgst, sgst, igst, taxTotal, rawGrandTotal, roundOff, grandTotal };
     }
 
     function updateTotalsDisplay() {
-      const calc = calculateTotals();
+      const calc = calculateDocTotals(state);
 
       document.getElementById('dispSubtotal').textContent = formatINR(calc.subtotal);
 
@@ -4225,7 +4871,7 @@ service cloud.firestore {
       document.getElementById('dispGrandTotal').textContent = formatINR(calc.grandTotal);
       document.getElementById('dispAmountInWords').textContent = numberToIndianWords(calc.grandTotal);
 
-      saveDraft();
+      scheduleDraftSave();
       if (!isHydratingEditor) {
         scheduleAutoSave();
       }
@@ -4359,7 +5005,8 @@ service cloud.firestore {
       ctx.restore();
     }
 
-    async function renderDocumentToCanvases() {
+    async function renderDocumentToCanvases(targetDoc = state) {
+      const docObj = targetDoc || state;
       if (document.fonts && document.fonts.ready) {
         try { await document.fonts.ready; } catch (e) {}
       }
@@ -4371,14 +5018,18 @@ service cloud.firestore {
       const MAX_Y = H - M;
 
       const co = getCompanyDetails();
-      const calc = calculateTotals();
-      const isInvoice = state.docType === 'invoice';
+      const calc = calculateDocTotals(docObj);
+      const isInvoice = docObj.docType === 'invoice';
+      const cust = docObj.customer || { name: '', address: '', gstin: '', contact: '' };
+      const docItems = Array.isArray(docObj.items) && docObj.items.length ? docObj.items : [{ description: '', image: '', qty: 0, unitPrice: 0 }];
+      const docProjectRows = Array.isArray(docObj.projectRows) ? docObj.projectRows : [];
+
       const logoInfo = getLogoSrc();
       const sealInfo = getSealSrc();
       const customLogoImg = logoInfo.isCustom ? await loadImageSafe(logoInfo.src) : null;
       const customSealImg = sealInfo.isCustom ? await loadImageSafe(sealInfo.src) : null;
       const itemImages = await Promise.all(
-        state.items.map((item) => (item && item.image ? loadImageSafe(item.image) : Promise.resolve(null)))
+        docItems.map((item) => (item && item.image ? loadImageSafe(item.image) : Promise.resolve(null)))
       );
 
       const pages = [];
@@ -4466,8 +5117,8 @@ service cloud.firestore {
 
       let ry = y + 72;
       const metaRows = [
-        [isInvoice ? 'Invoice No.' : 'Quotation No.', state.docNumber || '—'],
-        ['Date', formatDisplayDate(state.docDate) || '—']
+        [isInvoice ? 'Invoice No.' : 'Quotation No.', docObj.docNumber || '—'],
+        ['Date', formatDisplayDate(docObj.docDate) || '—']
       ];
       metaRows.forEach(([lbl, val]) => {
         ctx.font = '600 23px "IBM Plex Mono", monospace';
@@ -4492,22 +5143,25 @@ service cloud.firestore {
       y += 28;
 
       /* ---------- 2. CLIENT DETAILS BLOCK ---------- */
-      const hasRightMeta = (isInvoice && state.customer.gstin.trim()) || state.customer.contact.trim();
+      const custNameStr = String(cust.name || '').trim();
+      const custAddrStr = String(cust.address || '').trim();
+      const custGstinStr = String(cust.gstin || '').trim();
+      const custContactStr = String(cust.contact || '').trim();
+
+      const hasRightMeta = (isInvoice && custGstinStr) || custContactStr;
       const custLeftW = hasRightMeta ? CW * 0.62 : CW - 52;
 
       ctx.textAlign = 'left';
-      const hasCustName = state.customer.name.trim().length > 0;
+      const hasCustName = custNameStr.length > 0;
       ctx.font = '700 27px "Plus Jakarta Sans", sans-serif';
-      const custNameLines = hasCustName ? wrapTextLines(ctx, state.customer.name.trim(), custLeftW) : [];
+      const custNameLines = hasCustName ? wrapTextLines(ctx, custNameStr, custLeftW) : [];
       ctx.font = '400 23px "Plus Jakarta Sans", sans-serif';
-      const custAddrLines = state.customer.address.trim()
-        ? wrapTextLines(ctx, state.customer.address, custLeftW)
-        : [];
+      const custAddrLines = custAddrStr ? wrapTextLines(ctx, cust.address, custLeftW) : [];
 
       let custLeftH = 42 + custNameLines.length * 36 + (custAddrLines.length ? custAddrLines.length * 32 + 6 : 0);
       let custRightH = 42;
-      if (isInvoice && state.customer.gstin.trim()) custRightH += 44;
-      if (state.customer.contact.trim()) custRightH += 44;
+      if (isInvoice && custGstinStr) custRightH += 44;
+      if (custContactStr) custRightH += 44;
       const custBoxH = Math.max(custLeftH, custRightH, 128) + 26;
 
       drawRoundedRect(ctx, M, y, CW, custBoxH, 16);
@@ -4548,22 +5202,22 @@ service cloud.firestore {
 
       const cRightX = M + CW * 0.65;
       let cRightY = y + 56;
-      if (isInvoice && state.customer.gstin.trim()) {
+      if (isInvoice && custGstinStr) {
         ctx.fillStyle = '#64748b';
         ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
         ctx.fillText('GSTIN', cRightX, cRightY);
         ctx.fillStyle = '#111827';
         ctx.font = '600 23px "IBM Plex Mono", monospace';
-        ctx.fillText(state.customer.gstin.trim(), cRightX + 115, cRightY - 2);
+        ctx.fillText(custGstinStr, cRightX + 115, cRightY - 2);
         cRightY += 40;
       }
-      if (state.customer.contact.trim()) {
+      if (custContactStr) {
         ctx.fillStyle = '#64748b';
         ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
         ctx.fillText('Client No.', cRightX, cRightY);
         ctx.fillStyle = '#111827';
         ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
-        const contactWrap = wrapTextLines(ctx, state.customer.contact.trim(), CW * 0.34 - 115);
+        const contactWrap = wrapTextLines(ctx, custContactStr, CW * 0.34 - 115);
         contactWrap.forEach((line, idx) => {
           ctx.fillText(line, cRightX + 115, cRightY - 2 + idx * 30);
         });
@@ -4579,7 +5233,7 @@ service cloud.firestore {
       const colDesc = CW - colSno - colPhoto - colQty - colPrice - colAmt;
 
       /* ---------- 3. PROJECT DESCRIPTION TABLE (IF POPULATED) ---------- */
-      const populatedProjects = state.projectRows.filter((r) => r.description.trim().length > 0);
+      const populatedProjects = docProjectRows.filter((r) => (r.description || '').trim().length > 0);
       if (populatedProjects.length > 0) {
         const projDescW = CW - colSno;
 
@@ -4685,7 +5339,7 @@ service cloud.firestore {
       y += 32;
       drawItemsHeader();
 
-      state.items.forEach((item, idx) => {
+      docItems.forEach((item, idx) => {
         const itemImg = itemImages[idx] || null;
         ctx.font = '400 23px "Plus Jakarta Sans", sans-serif';
         const descLines = wrapTextLines(ctx, item.description || '—', colDesc - 32);
@@ -4742,15 +5396,17 @@ service cloud.firestore {
           );
         }
 
-        const q = parseFloat(item.qty);
-        const p = parseFloat(item.unitPrice);
-        const amt = Number.isFinite(q) && Number.isFinite(p) ? q * p : 0;
+        const qRaw = parseFloat(item.qty);
+        const pRaw = parseFloat(item.unitPrice);
+        const q = Number.isFinite(qRaw) ? Math.max(0, qRaw) : 0;
+        const p = Number.isFinite(pRaw) ? Math.max(0, pRaw) : 0;
+        const amt = round2(q * p);
 
         ctx.fillStyle = '#111827';
         ctx.font = '500 22px "IBM Plex Mono", monospace';
         ctx.textAlign = 'right';
-        ctx.fillText(item.qty === '' ? '0' : String(item.qty), xQty + colQty - 16, textTop);
-        ctx.fillText(Number.isFinite(p) ? formatINR(p) : '₹0.00', xPrice + colPrice - 16, textTop);
+        ctx.fillText(item.qty === '' ? '0' : String(q), xQty + colQty - 16, textTop);
+        ctx.fillText(Number.isFinite(pRaw) ? formatINR(p) : '₹0.00', xPrice + colPrice - 16, textTop);
         ctx.font = '600 22px "IBM Plex Mono", monospace';
         ctx.fillText(formatINR(amt), W - M - 18, textTop);
 
@@ -4770,7 +5426,7 @@ service cloud.firestore {
       if (isInvoice) {
         const halfRate = Number((calc.rate / 2).toFixed(2));
         const fullRate = Number(calc.rate.toFixed(2));
-        if (state.taxType === 'intra') {
+        if (docObj.taxType === 'intra') {
           summaryRows.push([`CGST (${halfRate}%)`, formatINR(calc.cgst)]);
           summaryRows.push([`SGST (${halfRate}%)`, formatINR(calc.sgst)]);
         } else {
@@ -4867,7 +5523,7 @@ service cloud.firestore {
       y += summaryBlockH + 34;
 
       /* ---------- 6. TERMS & CONDITIONS ---------- */
-      const termsText = (state.terms || '').trim();
+      const termsText = (docObj.terms || '').trim();
       if (termsText) {
         ctx.font = '400 22px "Plus Jakarta Sans", sans-serif';
         const termsLines = wrapTextLines(ctx, termsText, CW);
@@ -5080,49 +5736,64 @@ service cloud.firestore {
       return new Blob(chunks, { type: 'application/pdf' });
     }
 
-    function getExportFilename() {
-      const safeNum = (state.docNumber || (state.docType === 'invoice' ? 'Invoice' : 'Quotation')).replace(/[^\w\-]+/g, '_');
-      const safeCust = (state.customer.name || '').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_');
+    function getExportFilename(targetDoc = state) {
+      const docObj = targetDoc || state;
+      const safeNum = (docObj.docNumber || (docObj.docType === 'invoice' ? 'Invoice' : 'Quotation')).replace(/[^\w\-]+/g, '_');
+      const safeCust = (docObj.customer?.name || '').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_');
       return safeCust ? `${safeNum}-${safeCust}` : safeNum;
     }
 
-    async function downloadPdfDocument(customToastMsg) {
-      const btn = document.getElementById('btnDownloadPdf');
-      const origHtml = btn.innerHTML;
-      btn.disabled = true;
-      btn.style.opacity = '0.75';
+    async function executePdfDownload(customToastMsg, targetDoc = state, triggerBtn = null) {
+      const docObj = targetDoc || state;
+      const btn = triggerBtn || document.getElementById('btnDownloadPdf');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '0.75';
+      }
 
       try {
-        syncPrintMirrors();
-        const canvases = await renderDocumentToCanvases();
+        if (docObj === state) syncPrintMirrors();
+        const canvases = await renderDocumentToCanvases(docObj);
         const pdfBlob = buildPdfFromCanvases(canvases);
         const url = URL.createObjectURL(pdfBlob);
+        const filename = getExportFilename(docObj);
         const a = document.createElement('a');
         a.href = url;
-        a.download = getExportFilename() + '.pdf';
+        a.download = filename + '.pdf';
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        showToast(customToastMsg || `Downloaded ${getExportFilename()}.pdf`);
+        showToast(customToastMsg || `Downloaded ${filename}.pdf`);
       } catch (err) {
         console.error('PDF export error:', err);
         showToast('Could not generate PDF. If you set a local file path for logo/seal, try uploading it via the Company panel instead.', 4500);
       } finally {
-        btn.disabled = false;
-        btn.style.opacity = '';
-        btn.innerHTML = origHtml;
+        if (btn) {
+          btn.disabled = false;
+          btn.style.opacity = '';
+          btn.innerHTML = origHtml;
+        }
       }
+    }
+
+    async function downloadPdfDocument(customToastMsg, targetDoc = state, triggerBtn = null, skipGstinGuard = false) {
+      const docObj = targetDoc || state;
+      if (!skipGstinGuard) {
+        return guardInvoiceGstinBeforeExport(docObj, () => executePdfDownload(customToastMsg, docObj, triggerBtn));
+      }
+      return executePdfDownload(customToastMsg, docObj, triggerBtn);
     }
 
     /**
      * Triggers native browser print. If the embedded preview iframe blocks
      * window.print(), automatically falls back to downloading the crisp A4 PDF.
      */
-    function handlePrintAction() {
+    function executePrintAction() {
       syncPrintMirrors();
       const prevTitle = document.title;
-      document.title = getExportFilename();
+      document.title = getExportFilename(state);
 
       let beforePrintFired = false;
       const onBeforePrint = () => {
@@ -5148,25 +5819,62 @@ service cloud.firestore {
         const inIframe = window.self !== window.top;
         if (!beforePrintFired && elapsed < 150 && inIframe) {
           onAfterPrint();
-          downloadPdfDocument('Preview iframe blocks Print — downloaded A4 PDF instead!');
+          executePdfDownload('Preview iframe blocks Print — downloaded A4 PDF instead!', state, null);
         } else if (!beforePrintFired && elapsed < 150) {
           document.title = prevTitle;
         }
       }, 350);
     }
 
+    function handlePrintAction() {
+      guardInvoiceGstinBeforeExport(state, executePrintAction);
+    }
+
     /* ========================================================================
        RENDERING: DOCUMENT MODE, ITEMS TABLE & PROJECT TABLE
        ======================================================================== */
+    function checkDuplicateDocNumberWarning() {
+      const warnEl = document.getElementById('docNumberWarning');
+      if (!warnEl) return false;
+      const num = String(state.docNumber || '').trim().toLowerCase();
+      if (!num) {
+        warnEl.classList.add('hidden');
+        return false;
+      }
+      const dup = cloudDocuments.find((d) =>
+        d.id !== state.id &&
+        d.docType === state.docType &&
+        String(d.docNumber || '').trim().toLowerCase() === num
+      );
+      warnEl.classList.toggle('hidden', !dup);
+      return Boolean(dup);
+    }
+
     function applyDocTypeUI() {
       const isInvoice = state.docType === 'invoice';
+      const isLocked = Boolean(state.id);
+      const lockTooltip = "Type can't be changed on a saved document – use Duplicate or Approve & Create Invoice";
+
       document.body.classList.toggle('mode-invoice', isInvoice);
       document.body.classList.toggle('mode-quotation', !isInvoice);
 
-      document.getElementById('tabInvoice').classList.toggle('active', isInvoice);
-      document.getElementById('tabInvoice').setAttribute('aria-selected', String(isInvoice));
-      document.getElementById('tabQuotation').classList.toggle('active', !isInvoice);
-      document.getElementById('tabQuotation').setAttribute('aria-selected', String(!isInvoice));
+      const tabInv = document.getElementById('tabInvoice');
+      const tabQtn = document.getElementById('tabQuotation');
+      const switcherBar = document.getElementById('docSwitcherBar');
+
+      tabInv.classList.toggle('active', isInvoice);
+      tabInv.setAttribute('aria-selected', String(isInvoice));
+      tabInv.disabled = isLocked;
+      tabInv.title = isLocked ? lockTooltip : 'GST Tax Invoice';
+
+      tabQtn.classList.toggle('active', !isInvoice);
+      tabQtn.setAttribute('aria-selected', String(!isInvoice));
+      tabQtn.disabled = isLocked;
+      tabQtn.title = isLocked ? lockTooltip : 'Quotation';
+
+      if (switcherBar) {
+        switcherBar.title = isLocked ? lockTooltip : 'Document Type';
+      }
 
       document.getElementById('dispDocTitle').textContent = isInvoice ? 'TAX INVOICE' : 'QUOTATION';
       document.getElementById('docNumberLabel').textContent = isInvoice ? 'Invoice No.' : 'Quotation No.';
@@ -5180,6 +5888,8 @@ service cloud.firestore {
       document.getElementById('btnTaxIntra').classList.toggle('active', state.taxType === 'intra');
       document.getElementById('btnTaxInter').classList.toggle('active', state.taxType === 'inter');
 
+      updateCompanyGstinWarning();
+      checkDuplicateDocNumberWarning();
       updateTotalsDisplay();
     }
 
@@ -5188,9 +5898,11 @@ service cloud.firestore {
       tbody.innerHTML = '';
 
       state.items.forEach((item, index) => {
-        const qtyNum = parseFloat(item.qty);
-        const priceNum = parseFloat(item.unitPrice);
-        const amount = Number.isFinite(qtyNum) && Number.isFinite(priceNum) ? qtyNum * priceNum : 0;
+        const qRaw = parseFloat(item.qty);
+        const pRaw = parseFloat(item.unitPrice);
+        const qtyNum = Number.isFinite(qRaw) ? Math.max(0, qRaw) : 0;
+        const priceNum = Number.isFinite(pRaw) ? Math.max(0, pRaw) : 0;
+        const amount = round2(qtyNum * priceNum);
         const hasPhoto = Boolean(item.image);
 
         const photoCellHtml = hasPhoto
@@ -5228,7 +5940,7 @@ service cloud.firestore {
           </td>
           <td class="col-num">
             <input type="number" class="doc-input align-right tabular item-price" min="0" step="any" placeholder="0.00" value="${item.unitPrice === '' ? '' : escapeHtml(item.unitPrice)}" />
-            <div class="print-mirror align-right tabular item-price-mirror">${Number.isFinite(priceNum) ? formatINR(priceNum) : ''}</div>
+            <div class="print-mirror align-right tabular item-price-mirror">${Number.isFinite(pRaw) ? formatINR(priceNum) : ''}</div>
           </td>
           <td class="amount-cell col-num tabular item-amount">${formatINR(amount)}</td>
           <td class="action-cell no-print">
@@ -5268,6 +5980,7 @@ service cloud.firestore {
           removePhotoBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             state.items[index].image = '';
+            cloudPhotoSizeBlocked = false;
             renderItemsTable();
             markDirtyAndAutoSave();
             showToast('Product image removed.');
@@ -5275,13 +5988,24 @@ service cloud.firestore {
         }
 
         function onNumChange() {
+          const qParsed = parseFloat(qtyEl.value);
+          if (Number.isFinite(qParsed) && qParsed < 0) {
+            qtyEl.value = '0';
+          }
+          const pParsed = parseFloat(priceEl.value);
+          if (Number.isFinite(pParsed) && pParsed < 0) {
+            priceEl.value = '0';
+          }
           state.items[index].qty = qtyEl.value;
           state.items[index].unitPrice = priceEl.value;
-          const q = parseFloat(qtyEl.value);
+
+          const q = Number.isFinite(parseFloat(qtyEl.value)) ? Math.max(0, parseFloat(qtyEl.value)) : 0;
           const p = parseFloat(priceEl.value);
-          const rowAmt = Number.isFinite(q) && Number.isFinite(p) ? q * p : 0;
+          const pClamped = Number.isFinite(p) ? Math.max(0, p) : 0;
+          const rowAmt = round2(q * pClamped);
+
           qtyMirror.textContent = qtyEl.value;
-          priceMirror.textContent = Number.isFinite(p) ? formatINR(p) : '';
+          priceMirror.textContent = Number.isFinite(p) ? formatINR(pClamped) : '';
           amountCell.textContent = formatINR(rowAmt);
           updateTotalsDisplay();
         }
@@ -5295,6 +6019,7 @@ service cloud.firestore {
           } else {
             state.items.splice(index, 1);
           }
+          cloudPhotoSizeBlocked = false;
           renderItemsTable();
           updateTotalsDisplay();
           markDirtyAndAutoSave();
@@ -5395,6 +6120,9 @@ service cloud.firestore {
         renderProjectTable();
         applyDocTypeUI();
         syncPrintMirrors();
+        updateCustomerGstinError();
+        checkDuplicateDocNumberWarning();
+        updateCompanyGstinWarning();
         renderBillWebStatusStrip();
       } finally {
         isHydratingEditor = false;
@@ -5445,57 +6173,45 @@ service cloud.firestore {
       return false;
     }
 
-    function calculateTotalsForDoc(docLike) {
-      let subtotal = 0;
-      (docLike.items || []).forEach((item) => {
-        const qty = parseFloat(item.qty);
-        const price = parseFloat(item.unitPrice);
-        if (Number.isFinite(qty) && Number.isFinite(price)) {
-          subtotal += qty * price;
-        }
+    function hasCloudReadyContent(docLike) {
+      if (!docLike) return false;
+      const hasCustName = Boolean(docLike.customer?.name?.trim());
+      const hasPricedItem = Array.isArray(docLike.items) && docLike.items.some((it) => {
+        const descOk = Boolean((it.description || '').trim());
+        const priceNum = Number(it.unitPrice);
+        return descOk && it.unitPrice !== '' && Number.isFinite(priceNum) && priceNum > 0;
       });
-      const isInv = docLike.docType === 'invoice';
-      let rate = 0;
-      if (isInv) {
-        if (docLike.gstRateMode === 'custom') {
-          const custom = parseFloat(docLike.customGstRate);
-          rate = Number.isFinite(custom) && custom >= 0 ? custom : 0;
-        } else {
-          const r = parseFloat(docLike.gstRateMode ?? '18');
-          rate = Number.isFinite(r) && r >= 0 ? r : 0;
-        }
-      }
-      const totalTax = isInv ? (subtotal * rate) / 100 : 0;
-      const cgst = isInv && docLike.taxType !== 'inter' ? totalTax / 2 : 0;
-      const sgst = isInv && docLike.taxType !== 'inter' ? totalTax / 2 : 0;
-      const igst = isInv && docLike.taxType === 'inter' ? totalTax : 0;
-      const grandTotal = isInv ? Math.round(subtotal + totalTax) : subtotal;
-      return { subtotal, rate, cgst, sgst, igst, grandTotal };
+      return hasCustName && hasPricedItem;
     }
 
     function renderBillWebStatusStrip() {
+      const isInv = state.docType === 'invoice';
       const payStatus = state.paymentStatus === 'paid' ? 'paid' : 'unpaid';
-      const approvalStatus = state.approvalStatus || (state.docType === 'invoice' ? 'approved' : 'pending');
+      const approvalStatus = state.approvalStatus || (isInv ? 'approved' : 'pending');
 
       const billPayBtn = document.getElementById('billPaymentBadge');
       if (billPayBtn) {
-        billPayBtn.className = `web-status-pill ${payStatus}`;
+        billPayBtn.className = `web-status-pill ${payStatus}${!isInv ? ' hidden' : ''}`;
         billPayBtn.textContent = payStatus === 'paid' ? 'PAID' : 'UNPAID';
       }
 
       const billAppBadge = document.getElementById('billApprovalBadge');
       if (billAppBadge) {
-        billAppBadge.classList.toggle('hidden', state.docType !== 'quotation');
-        billAppBadge.className = `web-status-pill ${approvalStatus}${state.docType !== 'quotation' ? ' hidden' : ''}`;
-        billAppBadge.textContent = getApprovalLabel(approvalStatus).toUpperCase();
+        if (isInv) {
+          billAppBadge.className = `web-status-pill cancelled${approvalStatus !== 'cancelled' ? ' hidden' : ''}`;
+          billAppBadge.textContent = 'CANCELLED';
+        } else {
+          billAppBadge.className = `web-status-pill ${approvalStatus}`;
+          billAppBadge.textContent = getApprovalLabel(approvalStatus).toUpperCase();
+        }
       }
 
       const billLinkedBadge = document.getElementById('billLinkedInfoBadge');
       if (billLinkedBadge) {
-        if (state.docType === 'quotation' && state.convertedInvoiceNumber) {
+        if (!isInv && state.convertedInvoiceNumber) {
           billLinkedBadge.classList.remove('hidden');
           billLinkedBadge.textContent = `Invoice: ${state.convertedInvoiceNumber}`;
-        } else if (state.docType === 'invoice' && state.sourceQuotationNumber) {
+        } else if (isInv && state.sourceQuotationNumber) {
           billLinkedBadge.classList.remove('hidden');
           billLinkedBadge.textContent = `From: ${state.sourceQuotationNumber}`;
         } else {
@@ -5504,23 +6220,32 @@ service cloud.firestore {
         }
       }
 
-      const editorPayBtn = document.getElementById('editorPaymentToggle');
-      if (editorPayBtn) {
-        editorPayBtn.className = `web-status-pill ${payStatus}`;
-        editorPayBtn.textContent = payStatus === 'paid' ? 'Paid ✓' : 'Unpaid (Mark Paid)';
+      const editorPayWrap = document.getElementById('editorPaymentWrap');
+      const btnPayUnpaid = document.getElementById('btnPayUnpaid');
+      const btnPayPaid = document.getElementById('btnPayPaid');
+      if (editorPayWrap) {
+        editorPayWrap.style.display = isInv ? 'inline-flex' : 'none';
+        editorPayWrap.classList.toggle('hidden', !isInv);
+      }
+      if (btnPayUnpaid && btnPayPaid) {
+        const isPaid = payStatus === 'paid';
+        btnPayUnpaid.classList.toggle('active', !isPaid);
+        btnPayUnpaid.setAttribute('aria-pressed', String(!isPaid));
+        btnPayPaid.classList.toggle('active', isPaid);
+        btnPayPaid.setAttribute('aria-pressed', String(isPaid));
       }
 
       const appWrap = document.getElementById('editorApprovalWrap');
       const appSel = document.getElementById('editorApprovalSelect');
       if (appWrap && appSel) {
-        appWrap.style.display = state.docType === 'quotation' ? 'inline-flex' : 'none';
-        appWrap.classList.toggle('hidden', state.docType !== 'quotation');
+        appWrap.style.display = !isInv ? 'inline-flex' : 'none';
+        appWrap.classList.toggle('hidden', isInv);
         appSel.value = approvalStatus;
       }
 
       const openInvBtn = document.getElementById('btnOpenLinkedInvoice');
       if (openInvBtn) {
-        const hasInv = state.docType === 'quotation' && Boolean(state.convertedInvoiceId);
+        const hasInv = !isInv && Boolean(state.convertedInvoiceId);
         openInvBtn.classList.toggle('hidden', !hasInv);
         if (hasInv) {
           openInvBtn.textContent = `Open ${state.convertedInvoiceNumber || 'Invoice'}`;
@@ -5529,7 +6254,7 @@ service cloud.firestore {
 
       const openQtnBtn = document.getElementById('btnOpenSourceQuotation');
       if (openQtnBtn) {
-        const hasQtn = state.docType === 'invoice' && Boolean(state.sourceQuotationId);
+        const hasQtn = isInv && Boolean(state.sourceQuotationId);
         openQtnBtn.classList.toggle('hidden', !hasQtn);
         if (hasQtn) {
           openQtnBtn.textContent = `From ${state.sourceQuotationNumber || 'Quotation'}`;
@@ -5561,21 +6286,38 @@ service cloud.firestore {
     }
 
     function normalizeDocForCloud(rawState, calc, uid, docId, statusOverride) {
-      const items = (Array.isArray(rawState.items) && rawState.items.length ? rawState.items : [{ description: '', image: '', qty: 1, unitPrice: '' }])
-        .slice(0, 100)
+      const rawItems = Array.isArray(rawState.items) && rawState.items.length
+        ? rawState.items
+        : [{ description: '', image: '', qty: 1, unitPrice: '' }];
+
+      const items = rawItems
+        .slice(0, 25)
         .map((it) => {
           const q = it.qty === '' || it.qty === null || it.qty === undefined ? 0 : Number(it.qty);
           const p = it.unitPrice === '' || it.unitPrice === null || it.unitPrice === undefined ? '' : Number(it.unitPrice);
+          const imgStr = String(it.image || '');
+          if (imgStr.length > 245000) {
+            const err = new Error('Item photo exceeds 245 KB limit');
+            err.code = 'photo-limit-exceeded';
+            throw err;
+          }
           return {
             description: String(it.description || '').slice(0, 2000),
-            image: String(it.image || '').slice(0, 245000),
-            qty: Number.isFinite(q) ? q : 0,
-            unitPrice: p === '' ? '' : (Number.isFinite(p) ? p : 0)
+            image: imgStr,
+            qty: Number.isFinite(q) ? Math.max(0, q) : 0,
+            unitPrice: p === '' ? '' : (Number.isFinite(p) ? Math.max(0, p) : 0)
           };
         });
 
+      const photoCount = items.filter((it) => Boolean(it.image)).length;
+      if (photoCount > 8) {
+        const err = new Error('Too many photos per document (max 8)');
+        err.code = 'photo-limit-exceeded';
+        throw err;
+      }
+
       const projectRows = (Array.isArray(rawState.projectRows) && rawState.projectRows.length ? rawState.projectRows : [{ description: '' }])
-        .slice(0, 50)
+        .slice(0, 15)
         .map((r) => ({ description: String(r.description || '').slice(0, 2000) }));
 
       const cust = rawState.customer || {};
@@ -5586,6 +6328,7 @@ service cloud.firestore {
         ? rawState.approvalStatus
         : (docType === 'invoice' ? 'approved' : 'pending');
       const paymentStatus = rawState.paymentStatus === 'paid' ? 'paid' : 'unpaid';
+      const roundOffVal = Number.isFinite(calc.roundOff) ? Math.min(1, Math.max(-1, round2(calc.roundOff))) : 0;
 
       return {
         id: docId,
@@ -5612,20 +6355,51 @@ service cloud.firestore {
         customGstRate: Number.isFinite(customRateNum) ? Math.min(100, Math.max(0, customRateNum)) : 18,
         taxType: rawState.taxType === 'inter' ? 'inter' : 'intra',
         terms: String(rawState.terms || '').slice(0, 4000),
-        subtotal: Number.isFinite(calc.subtotal) ? Math.max(0, calc.subtotal) : 0,
-        taxTotal: Number.isFinite(calc.cgst + calc.sgst + calc.igst) ? Math.max(0, calc.cgst + calc.sgst + calc.igst) : 0,
-        grandTotal: Number.isFinite(calc.grandTotal) ? Math.max(0, calc.grandTotal) : 0
+        subtotal: Number.isFinite(calc.subtotal) ? Math.max(0, round2(calc.subtotal)) : 0,
+        taxTotal: Number.isFinite(calc.taxTotal) ? Math.max(0, round2(calc.taxTotal)) : 0,
+        roundOff: roundOffVal,
+        grandTotal: Number.isFinite(calc.grandTotal) ? Math.max(0, round2(calc.grandTotal)) : 0
+      };
+    }
+
+    function buildDraftForStorage() {
+      return {
+        ...state,
+        items: (state.items || []).map((it) => ({
+          ...it,
+          image: ''
+        }))
       };
     }
 
     function saveDraft() {
-      writeStorage(getScopedDraftKey(), state);
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+      writeStorage(getScopedDraftKey(), buildDraftForStorage());
       updateEditorContextBar();
       renderBillWebStatusStrip();
     }
 
+    function scheduleDraftSave() {
+      updateEditorContextBar();
+      renderBillWebStatusStrip();
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = setTimeout(() => {
+        draftSaveTimer = null;
+        writeStorage(getScopedDraftKey(), buildDraftForStorage());
+      }, 500);
+    }
+
+    function flushDraftSave() {
+      if (draftSaveTimer) {
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = null;
+      }
+      writeStorage(getScopedDraftKey(), buildDraftForStorage());
+    }
+
     function markDirtyAndAutoSave(immediate = false) {
-      saveDraft();
+      scheduleDraftSave();
       scheduleAutoSave(immediate);
     }
 
@@ -5635,8 +6409,11 @@ service cloud.firestore {
 
       const badge = document.getElementById('editorStatusBadge');
       const detail = document.getElementById('editorStatusDetail');
-      if (state.id || hasMeaningfulContent(state)) {
-        if (badge) badge.textContent = 'Auto-saving...';
+      if (!cloudPhotoSizeBlocked && (state.id || hasCloudReadyContent(state))) {
+        if (badge) {
+          badge.classList.remove('not-saved');
+          badge.textContent = 'Auto-saving...';
+        }
         if (detail) detail.textContent = 'Syncing changes automatically to cloud...';
       }
 
@@ -5647,13 +6424,15 @@ service cloud.firestore {
     }
 
     async function flushAutoSave() {
+      flushDraftSave();
       if (autoSaveTimer) {
         clearTimeout(autoSaveTimer);
         autoSaveTimer = null;
-        if (currentUser && activeView === 'editor' && (state.id || hasMeaningfulContent(state))) {
+        if (currentUser && activeView === 'editor' && (state.id || hasCloudReadyContent(state))) {
           await saveCurrentDocument({ silent: true });
         }
       }
+      await saveQueue.catch(() => {});
     }
 
     function getSavedDocuments() {
@@ -5672,22 +6451,29 @@ service cloud.firestore {
       const contextSaveBtn = document.getElementById('btnContextSave');
       if (!badge || !detail) return;
 
-      const label = state.docType === 'invoice' ? 'GST Tax Invoice' : 'Quotation';
-      if (state.id) {
-        badge.textContent = `${label}: ${state.docNumber || 'Untitled'} · Auto-Saved`;
+      if (cloudPhotoSizeBlocked) {
+        badge.textContent = 'NOT SAVED – reduce photos';
         badge.classList.remove('unsaved');
-        detail.textContent = state.updatedAtMs
-          ? `Synced automatically ${formatUpdatedLabel(state.updatedAtMs)}`
-          : 'All edits save automatically to cloud.';
-        if (saveBtnLabel) saveBtnLabel.textContent = 'Save Now';
-        if (contextSaveBtn) contextSaveBtn.textContent = 'Save Now';
+        badge.classList.add('not-saved');
+        detail.textContent = 'Document exceeds cloud limit. Remove or shrink product photos to enable saving.';
       } else {
-        badge.textContent = `New ${label} (Auto-Save On)`;
-        badge.classList.add('unsaved');
-        detail.textContent = 'Start typing — saves automatically to your cloud account.';
-        if (saveBtnLabel) saveBtnLabel.textContent = 'Save Now';
-        if (contextSaveBtn) contextSaveBtn.textContent = 'Save Now';
+        badge.classList.remove('not-saved');
+        const label = state.docType === 'invoice' ? 'GST Tax Invoice' : 'Quotation';
+        if (state.id) {
+          badge.textContent = `${label}: ${state.docNumber || 'Untitled'} · Auto-Saved`;
+          badge.classList.remove('unsaved');
+          detail.textContent = state.updatedAtMs
+            ? `Synced automatically ${formatUpdatedLabel(state.updatedAtMs)}`
+            : 'All edits save automatically to cloud.';
+        } else {
+          badge.textContent = `New ${label} (Auto-Save On)`;
+          badge.classList.add('unsaved');
+          detail.textContent = 'Enter client name and a priced item to auto-save to cloud.';
+        }
       }
+
+      if (saveBtnLabel) saveBtnLabel.textContent = 'Save Now';
+      if (contextSaveBtn) contextSaveBtn.textContent = 'Save Now';
 
       if (convertBtn) {
         convertBtn.classList.toggle('hidden', state.docType !== 'quotation');
@@ -5701,6 +6487,7 @@ service cloud.firestore {
       const targetView = nextView === 'editor' ? 'editor' : 'dashboard';
       if (activeView === 'editor' && targetView === 'dashboard') {
         await flushAutoSave();
+        await saveCustomerToDirectory(state.customer).catch(() => {});
       }
       activeView = targetView;
       const isEditor = activeView === 'editor';
@@ -5719,6 +6506,7 @@ service cloud.firestore {
         autoResizeTextarea(document.getElementById('customerAddress'));
         autoResizeTextarea(document.getElementById('termsInput'));
         document.querySelectorAll('#itemsTbody .item-desc, #projectTbody .proj-desc').forEach(autoResizeTextarea);
+        applyDocTypeUI();
         updateEditorContextBar();
         renderBillWebStatusStrip();
       } else {
@@ -5727,27 +6515,24 @@ service cloud.firestore {
     }
 
     async function saveCustomerToDirectory(customer) {
-      if (!currentUser) return;
+      if (!currentUser || !customer) return;
       const cleanName = (customer.name || '').trim();
-      if (!cleanName) return;
+      if (cleanName.length < 2) return;
 
       const uid = currentUser.uid;
-      const existingCust = cloudCustomers.find((c) => c.name.toLowerCase() === cleanName.toLowerCase());
+      const lowerName = cleanName.toLowerCase();
+      const existingCust = cloudCustomers.find((c) => String(c.name || '').trim().toLowerCase() === lowerName);
       const custId = existingCust ? sanitizeFirestoreId(existingCust.id) : sanitizeFirestoreId('cust_' + Date.now());
       const path = `users/${uid}/customers/${custId}`;
-
-      try {
-        const custRef = doc(db, 'users', uid, 'customers', custId);
-        if (existingCust) {
-          await updateDoc(custRef, {
+      const custPayload = existingCust
+        ? {
             name: cleanName.slice(0, 200),
             address: (customer.address || '').trim().slice(0, 1000),
             gstin: (customer.gstin || '').trim().slice(0, 32),
             contact: (customer.contact || '').trim().slice(0, 200),
             updatedAt: serverTimestamp()
-          });
-        } else {
-          await setDoc(custRef, {
+          }
+        : {
             id: custId,
             ownerId: uid,
             name: cleanName.slice(0, 200),
@@ -5756,10 +6541,14 @@ service cloud.firestore {
             contact: (customer.contact || '').trim().slice(0, 200),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
-          });
-        }
+          };
+
+      try {
+        const custRef = doc(db, 'users', uid, 'customers', custId);
+        const writeOp = existingCust ? updateDoc(custRef, custPayload) : setDoc(custRef, custPayload);
+        await withWriteTimeout(writeOp, 8000);
       } catch (err) {
-        handleFirestoreError(err, existingCust ? OperationType.UPDATE : OperationType.CREATE, path);
+        await handleFirestoreError(err, existingCust ? OperationType.UPDATE : OperationType.CREATE, path, custPayload);
       }
     }
 
@@ -5775,147 +6564,201 @@ service cloud.firestore {
       const docRef = doc(db, 'users', uid, 'documents', docId);
       let existsInCloud = cloudDocuments.some((d) => d.id === docId);
 
-      if (!existsInCloud && !isNewDoc) {
+      if (!existsInCloud) {
         try {
-          const snap = await getDoc(docRef);
-          existsInCloud = snap.exists();
+          const snapRes = await withWriteTimeout(getDoc(docRef), 4500);
+          existsInCloud = !snapRes.timedOut && snapRes.value && snapRes.value.exists();
         } catch {
           existsInCloud = false;
         }
       }
 
       if (existsInCloud) {
-        await updateDoc(docRef, {
-          docType: payload.docType,
-          docNumber: payload.docNumber,
-          docDate: payload.docDate,
-          status: payload.status,
-          approvalStatus: payload.approvalStatus,
-          paymentStatus: payload.paymentStatus,
-          convertedInvoiceId: payload.convertedInvoiceId,
-          convertedInvoiceNumber: payload.convertedInvoiceNumber,
-          sourceQuotationId: payload.sourceQuotationId,
-          sourceQuotationNumber: payload.sourceQuotationNumber,
-          customer: payload.customer,
-          projectRows: payload.projectRows,
-          items: payload.items,
-          gstRateMode: payload.gstRateMode,
-          customGstRate: payload.customGstRate,
-          taxType: payload.taxType,
-          terms: payload.terms,
-          subtotal: payload.subtotal,
-          taxTotal: payload.taxTotal,
-          grandTotal: payload.grandTotal,
-          updatedAt: serverTimestamp()
-        });
+        const res = await withWriteTimeout(
+          updateDoc(docRef, {
+            docType: payload.docType,
+            docNumber: payload.docNumber,
+            docDate: payload.docDate,
+            status: payload.status,
+            approvalStatus: payload.approvalStatus,
+            paymentStatus: payload.paymentStatus,
+            convertedInvoiceId: payload.convertedInvoiceId,
+            convertedInvoiceNumber: payload.convertedInvoiceNumber,
+            sourceQuotationId: payload.sourceQuotationId,
+            sourceQuotationNumber: payload.sourceQuotationNumber,
+            customer: payload.customer,
+            projectRows: payload.projectRows,
+            items: payload.items,
+            gstRateMode: payload.gstRateMode,
+            customGstRate: payload.customGstRate,
+            taxType: payload.taxType,
+            terms: payload.terms,
+            subtotal: payload.subtotal,
+            taxTotal: payload.taxTotal,
+            roundOff: payload.roundOff,
+            grandTotal: payload.grandTotal,
+            updatedAt: serverTimestamp()
+          }),
+          10000
+        );
+        return { existsInCloud: true, timedOut: res.timedOut };
       } else {
-        await setDoc(docRef, {
-          ...payload,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        });
+        const res = await withWriteTimeout(
+          setDoc(docRef, {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          }),
+          10000
+        );
+        return { existsInCloud: false, timedOut: res.timedOut };
       }
-      return existsInCloud;
     }
 
-    async function saveCurrentDocument(options = {}) {
+    function saveCurrentDocument(options = {}) {
       const silent = Boolean(options && options.silent);
-      const activeUser = auth.currentUser || currentUser;
-      if (!activeUser) {
-        if (!silent) showToast('Please sign in to save documents to the cloud.');
-        return null;
-      }
-      currentUser = activeUser;
-
-      const isNew = !state.id;
-      if (silent && isNew && !hasMeaningfulContent(state)) {
-        return null;
-      }
-
-      if (isCloudSaving) {
-        pendingAutoSave = true;
-        return null;
-      }
-
-      const uid = currentUser.uid;
-      const calc = calculateTotals();
-      const docId = state.id
-        ? sanitizeFirestoreId(state.id)
-        : sanitizeFirestoreId('doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
-      const nextStatus = state.convertedInvoiceId ? 'converted' : 'saved';
-      const payload = normalizeDocForCloud(state, calc, uid, docId, nextStatus);
-
-      const approxBytes = new TextEncoder().encode(JSON.stringify(payload)).length;
-      if (approxBytes > 920000) {
-        showToast('Document images exceed cloud size limit (900 KB). Please remove or shrink a product photo.', 4500);
-        return null;
-      }
-
-      isCloudSaving = true;
-      const btn = document.getElementById('btnSaveDoc');
-      const ctxBtn = document.getElementById('btnContextSave');
-      if (!silent) {
-        if (btn) btn.disabled = true;
-        if (ctxBtn) ctxBtn.disabled = true;
-      }
-      setCloudStatus('syncing', 'Saving...');
-
-      const path = `users/${uid}/documents/${docId}`;
-      try {
-        await persistDocPayloadToCloud(payload, isNew);
-
-        state.id = docId;
-        state.status = payload.status;
-        state.approvalStatus = payload.approvalStatus;
-        state.paymentStatus = payload.paymentStatus;
-        state.updatedAtMs = Date.now();
-
-        if (isNew) {
-          await bumpCounterIfNeeded(state.docType, state.docNumber);
+      const runSave = async () => {
+        const activeUser = auth.currentUser || currentUser;
+        if (!activeUser) {
+          if (!silent) showToast('Please sign in to save documents to the cloud.');
+          return null;
         }
-        await saveCustomerToDirectory(state.customer).catch(() => {});
-        saveDraft();
-        updateEditorContextBar();
-        setCloudStatus('synced', 'Cloud Synced');
-        if (!silent) {
-          showToast(`${state.docType === 'invoice' ? 'Invoice' : 'Quotation'} ${state.docNumber} ${isNew ? 'saved' : 'updated'} in cloud.`);
+        currentUser = activeUser;
+
+        const isNew = !state.id;
+        if (silent && isNew && !hasCloudReadyContent(state)) {
+          return null;
         }
-        return docId;
-      } catch (err) {
-        setCloudStatus(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Sync Error' : 'Offline');
+
+        const uid = currentUser.uid;
+        inFlightSaveCount += 1;
+        isCloudSaving = true;
+        const btn = document.getElementById('btnSaveDoc');
+        const ctxBtn = document.getElementById('btnContextSave');
         if (!silent) {
-          handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
-        } else {
-          const msg = (err && err.message ? err.message : String(err)).toLowerCase();
-          if ((err && err.code === 'permission-denied') || msg.includes('missing or insufficient permissions')) {
-            const rulesBanner = document.getElementById('rulesAlertBanner');
-            if (rulesBanner) rulesBanner.classList.remove('hidden');
+          if (btn) btn.disabled = true;
+          if (ctxBtn) ctxBtn.disabled = true;
+        }
+        setCloudStatus('syncing', 'Saving...');
+
+        let docId = state.id
+          ? sanitizeFirestoreId(state.id)
+          : sanitizeFirestoreId('doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        const path = `users/${uid}/documents/${docId}`;
+        let payload = null;
+
+        try {
+          let effectiveDocNumber = state.docNumber;
+          if (isNew) {
+            effectiveDocNumber = await allocateDocNumberTransaction(uid, state.docType, state.docNumber);
+            state.docNumber = effectiveDocNumber;
+            const docNumEl = document.getElementById('docNumber');
+            if (docNumEl) docNumEl.value = effectiveDocNumber;
+            syncPrintMirrors();
           }
-          console.error('Auto-save error:', err);
+
+          const calc = calculateDocTotals(state);
+          const nextStatus = state.convertedInvoiceId ? 'converted' : 'saved';
+          payload = normalizeDocForCloud({ ...state, docNumber: effectiveDocNumber }, calc, uid, docId, nextStatus);
+
+          const approxBytes = new TextEncoder().encode(JSON.stringify(payload)).length;
+          if (approxBytes > 920000) {
+            const sizeErr = new Error('Document exceeds cloud payload limit');
+            sizeErr.code = 'photo-limit-exceeded';
+            throw sizeErr;
+          }
+
+          cloudPhotoSizeBlocked = false;
+          const writeRes = await persistDocPayloadToCloud(payload, isNew);
+
+          state.id = docId;
+          state.status = payload.status;
+          state.approvalStatus = payload.approvalStatus;
+          state.paymentStatus = payload.paymentStatus;
+          state.updatedAtMs = Date.now();
+
+          if (!silent) {
+            await saveCustomerToDirectory(state.customer).catch(() => {});
+          }
+          flushDraftSave();
+          applyDocTypeUI();
+          updateEditorContextBar();
+
+          if (writeRes.timedOut || navigator.onLine === false) {
+            setCloudStatus('offline', 'Offline – will sync when online');
+            const badge = document.getElementById('editorStatusBadge');
+            const detail = document.getElementById('editorStatusDetail');
+            if (badge) badge.textContent = `${state.docNumber || 'Document'} · Offline`;
+            if (detail) detail.textContent = 'Offline – will sync when online';
+            if (!silent) {
+              showToast('Offline – will sync when online', 3500);
+            }
+          } else {
+            setCloudStatus('synced', 'Cloud Synced');
+            if (!silent) {
+              showToast(`${state.docType === 'invoice' ? 'Invoice' : 'Quotation'} ${state.docNumber} ${isNew ? 'saved' : 'updated'} in cloud.`);
+            }
+          }
+          return docId;
+        } catch (err) {
+          if (err && err.code === 'photo-limit-exceeded') {
+            cloudPhotoSizeBlocked = true;
+            updateEditorContextBar();
+            setCloudStatus('offline', 'Not Saved (Photos Too Large)');
+            if (!silent) {
+              showToast('NOT SAVED – reduce photos. Remove or replace oversized product photos.', 4500);
+            }
+            return null;
+          }
+
+          const code = err && err.code ? String(err.code) : '';
+          const msg = (err && err.message ? err.message : String(err)).toLowerCase();
+          if (code === 'unavailable' || msg.includes('offline') || navigator.onLine === false) {
+            state.id = docId;
+            state.updatedAtMs = Date.now();
+            flushDraftSave();
+            applyDocTypeUI();
+            setCloudStatus('offline', 'Offline – will sync when online');
+            if (!silent) showToast('Offline – will sync when online', 3500);
+            return docId;
+          }
+
+          setCloudStatus('synced', 'Sync Error');
+          if (!silent) {
+            await handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path, payload);
+          } else {
+            await handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path, payload);
+          }
+          return null;
+        } finally {
+          inFlightSaveCount = Math.max(0, inFlightSaveCount - 1);
+          if (inFlightSaveCount === 0) {
+            isCloudSaving = false;
+            if (btn) btn.disabled = false;
+            if (ctxBtn) ctxBtn.disabled = false;
+          }
         }
-        return null;
-      } finally {
-        isCloudSaving = false;
-        if (btn) btn.disabled = false;
-        if (ctxBtn) ctxBtn.disabled = false;
-        if (pendingAutoSave) {
-          pendingAutoSave = false;
-          scheduleAutoSave(true);
-        }
-      }
+      };
+
+      const queued = saveQueue.then(runSave, runSave);
+      saveQueue = queued.catch(() => null);
+      return queued;
     }
 
     async function setDocumentPaymentStatus(targetDoc, nextPayStatus) {
       const normalized = nextPayStatus === 'paid' ? 'paid' : 'unpaid';
-      const isEditingState = !targetDoc || (state.id && targetDoc.id === state.id);
+      const isEditingState = !targetDoc || targetDoc === state || (state.id && targetDoc.id === state.id);
+      const effectiveDoc = isEditingState ? state : targetDoc;
+      if (!effectiveDoc || effectiveDoc.docType !== 'invoice') {
+        showToast('Payment status only applies to GST Tax Invoices.');
+        return;
+      }
 
       if (isEditingState) {
         state.paymentStatus = normalized;
         renderBillWebStatusStrip();
         saveDraft();
-        if (state.id) {
-          await saveCurrentDocument({ silent: true });
-        } else if (hasMeaningfulContent(state)) {
+        if (state.id || hasCloudReadyContent(state)) {
           await saveCurrentDocument({ silent: true });
         }
         showToast(`Marked bill as ${normalized.toUpperCase()} (web app only).`);
@@ -5924,7 +6767,7 @@ service cloud.firestore {
 
       if (!currentUser || !targetDoc || !targetDoc.id) return;
       const uid = currentUser.uid;
-      const calc = calculateTotalsForDoc(targetDoc);
+      const calc = calculateDocTotals(targetDoc);
       const payload = normalizeDocForCloud(
         { ...targetDoc, paymentStatus: normalized },
         calc,
@@ -5934,38 +6777,56 @@ service cloud.firestore {
       );
       setCloudStatus('syncing', 'Updating...');
       try {
-        await persistDocPayloadToCloud(payload, false);
-        setCloudStatus('synced', 'Cloud Synced');
-        showToast(`${targetDoc.docNumber || 'Document'} marked ${normalized.toUpperCase()}.`);
+        const res = await persistDocPayloadToCloud(payload, false);
+        setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
+        showToast(res.timedOut ? 'Offline – will sync when online' : `${targetDoc.docNumber || 'Document'} marked ${normalized.toUpperCase()}.`);
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/documents/${payload.id}`);
+        await handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/documents/${payload.id}`, payload);
       }
     }
 
     async function createExactInvoiceFromQuotation(sourceDoc) {
-      if (!currentUser) {
+      const activeUser = auth.currentUser || currentUser;
+      if (!activeUser) {
         showToast('Please sign in to create cloud invoices.');
         return null;
       }
+      currentUser = activeUser;
 
       const uid = currentUser.uid;
-      // Guarantee quotation itself is saved first before creating linked invoice
       let qtnId = sourceDoc.id ? sanitizeFirestoreId(sourceDoc.id) : null;
-      if (!qtnId && sourceDoc === state) {
-        qtnId = await saveCurrentDocument({ silent: true });
-      }
       if (!qtnId) {
-        qtnId = sanitizeFirestoreId('doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        if (sourceDoc === state) {
+          qtnId = await saveCurrentDocument({ silent: true });
+          if (!qtnId) {
+            showToast('Could not save quotation first. Check connection or reduce product photos.', 4200);
+            return null;
+          }
+        } else {
+          showToast('Quotation has not been saved yet.');
+          return null;
+        }
       }
 
-      const qtnCalc = calculateTotalsForDoc({ ...sourceDoc, docType: 'quotation' });
-      const existingInvId = sourceDoc.convertedInvoiceId;
-      const existingInv = existingInvId ? cloudDocuments.find((d) => d.id === existingInvId) : null;
-      if (existingInv) {
-        // Ensure quotation stays marked approved & converted without duplicating invoice
+      const workingQtn = sourceDoc === state ? state : sourceDoc;
+      const qtnCalc = calculateDocTotals({ ...workingQtn, docType: 'quotation' });
+
+      // Check if an active linked invoice already exists
+      const existingInvId = workingQtn.convertedInvoiceId ? sanitizeFirestoreId(workingQtn.convertedInvoiceId) : '';
+      let existingInv = existingInvId ? cloudDocuments.find((d) => d.id === existingInvId) : null;
+      if (!existingInv && existingInvId) {
+        try {
+          const snapRes = await withWriteTimeout(getDoc(doc(db, 'users', uid, 'documents', existingInvId)), 4500);
+          if (!snapRes.timedOut && snapRes.value && snapRes.value.exists()) {
+            existingInv = { ...snapRes.value.data(), id: snapRes.value.id };
+          }
+        } catch {}
+      }
+
+      if (existingInv && existingInv.approvalStatus !== 'cancelled') {
         const updatedQtn = normalizeDocForCloud(
           {
-            ...sourceDoc,
+            ...workingQtn,
             docType: 'quotation',
             approvalStatus: 'approved',
             convertedInvoiceId: existingInv.id,
@@ -5983,51 +6844,111 @@ service cloud.firestore {
           state.status = 'converted';
           state.convertedInvoiceId = existingInv.id;
           state.convertedInvoiceNumber = existingInv.docNumber;
-          saveDraft();
+          flushDraftSave();
           renderBillWebStatusStrip();
+          updateEditorContextBar();
         }
         return existingInv;
       }
 
-      // Clone exact quotation data into a new GST Tax Invoice WITHOUT altering anything
-      const invId = sanitizeFirestoreId('doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
-      const invNumber = getNextDocNumber('invoice');
-      const clonedForInv = {
-        ...JSON.parse(JSON.stringify(sourceDoc)),
-        id: invId,
-        docType: 'invoice',
-        docNumber: invNumber,
-        docDate: getTodayISO(),
-        status: 'saved',
-        approvalStatus: 'approved',
-        paymentStatus: sourceDoc.paymentStatus === 'paid' ? 'paid' : 'unpaid',
-        convertedInvoiceId: '',
-        convertedInvoiceNumber: '',
-        sourceQuotationId: qtnId,
-        sourceQuotationNumber: sourceDoc.docNumber || ''
-      };
-      const invCalc = calculateTotalsForDoc(clonedForInv);
-      const invPayload = normalizeDocForCloud(clonedForInv, invCalc, uid, invId, 'saved');
-
-      const qtnPayload = normalizeDocForCloud(
-        {
-          ...sourceDoc,
-          docType: 'quotation',
-          approvalStatus: 'approved',
-          convertedInvoiceId: invId,
-          convertedInvoiceNumber: invNumber
-        },
-        qtnCalc,
-        uid,
-        qtnId,
-        'converted'
-      );
-
       setCloudStatus('syncing', 'Creating Invoice...');
       try {
-        await persistDocPayloadToCloud(invPayload, true);
-        await persistDocPayloadToCloud(qtnPayload, !cloudDocuments.some((d) => d.id === qtnId));
-        await bumpCounterIfNeeded('invoice', invNumber);
+        const invId = sanitizeFirestoreId('doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        const invNumber = await allocateDocNumberTransaction(uid, 'invoice', getNextDocNumber('invoice'));
+
+        // Clone exact quotation items/client/terms into a new unpaid GST Tax Invoice
+        const clonedForInv = {
+          ...JSON.parse(JSON.stringify(workingQtn)),
+          id: invId,
+          docType: 'invoice',
+          docNumber: invNumber,
+          docDate: getTodayISO(),
+          status: 'saved',
+          approvalStatus: 'approved',
+          paymentStatus: 'unpaid',
+          convertedInvoiceId: '',
+          convertedInvoiceNumber: '',
+          sourceQuotationId: qtnId,
+          sourceQuotationNumber: workingQtn.docNumber || ''
+        };
+        const invCalc = calculateDocTotals(clonedForInv);
+        const invPayload = normalizeDocForCloud(clonedForInv, invCalc, uid, invId, 'saved');
+
+        const approxBytes = new TextEncoder().encode(JSON.stringify(invPayload)).length;
+        if (approxBytes > 920000) {
+          showToast('NOT SAVED – reduce photos before converting this quotation to an invoice.', 4500);
+          setCloudStatus('offline', 'Not Saved (Photos Too Large)');
+          return null;
+        }
+
+        const qtnPayload = normalizeDocForCloud(
+          {
+            ...workingQtn,
+            docType: 'quotation',
+            approvalStatus: 'approved',
+            convertedInvoiceId: invId,
+            convertedInvoiceNumber: invNumber
+          },
+          qtnCalc,
+          uid,
+          qtnId,
+          'converted'
+        );
+
+        let qtnExists = cloudDocuments.some((d) => d.id === qtnId);
+        if (!qtnExists) {
+          try {
+            const snapRes = await withWriteTimeout(getDoc(doc(db, 'users', uid, 'documents', qtnId)), 4500);
+            qtnExists = !snapRes.timedOut && snapRes.value && snapRes.value.exists();
+          } catch {
+            qtnExists = false;
+          }
+        }
+
+        const batch = writeBatch(db);
+        const invRef = doc(db, 'users', uid, 'documents', invId);
+        const qtnRef = doc(db, 'users', uid, 'documents', qtnId);
+
+        batch.set(invRef, {
+          ...invPayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+
+        if (qtnExists) {
+          batch.update(qtnRef, {
+            docType: qtnPayload.docType,
+            docNumber: qtnPayload.docNumber,
+            docDate: qtnPayload.docDate,
+            status: 'converted',
+            approvalStatus: 'approved',
+            paymentStatus: qtnPayload.paymentStatus,
+            convertedInvoiceId: invId,
+            convertedInvoiceNumber: invNumber,
+            sourceQuotationId: qtnPayload.sourceQuotationId,
+            sourceQuotationNumber: qtnPayload.sourceQuotationNumber,
+            customer: qtnPayload.customer,
+            projectRows: qtnPayload.projectRows,
+            items: qtnPayload.items,
+            gstRateMode: qtnPayload.gstRateMode,
+            customGstRate: qtnPayload.customGstRate,
+            taxType: qtnPayload.taxType,
+            terms: qtnPayload.terms,
+            subtotal: qtnPayload.subtotal,
+            taxTotal: qtnPayload.taxTotal,
+            roundOff: qtnPayload.roundOff,
+            grandTotal: qtnPayload.grandTotal,
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          batch.set(qtnRef, {
+            ...qtnPayload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        }
+
+        const commitRes = await withWriteTimeout(batch.commit(), 10000);
 
         if (sourceDoc === state || state.id === qtnId) {
           state.id = qtnId;
@@ -6036,17 +6957,24 @@ service cloud.firestore {
           state.convertedInvoiceId = invId;
           state.convertedInvoiceNumber = invNumber;
           state.updatedAtMs = Date.now();
-          saveDraft();
+          flushDraftSave();
+          applyDocTypeUI();
           renderBillWebStatusStrip();
           updateEditorContextBar();
         }
 
-        setCloudStatus('synced', 'Cloud Synced');
-        showToast(`Approved ${sourceDoc.docNumber || 'Quotation'} — GST Invoice ${invNumber} created automatically!`, 4200);
+        checkDuplicateDocNumberWarning();
+        if (commitRes.timedOut || navigator.onLine === false) {
+          setCloudStatus('offline', 'Offline – will sync when online');
+          showToast(`Offline – Invoice ${invNumber} created locally and will sync when online.`, 4200);
+        } else {
+          setCloudStatus('synced', 'Cloud Synced');
+          showToast(`Approved ${workingQtn.docNumber || 'Quotation'} — GST Invoice ${invNumber} created automatically!`, 4200);
+        }
         return invPayload;
       } catch (err) {
         setCloudStatus('synced', 'Sync Error');
-        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/documents/${invId}`);
+        await handleFirestoreError(err, OperationType.WRITE, `users/${uid}/documents`);
         return null;
       }
     }
@@ -6058,19 +6986,89 @@ service cloud.firestore {
       const workingDoc = isEditingState ? state : targetDoc;
 
       if (normalized === 'approved') {
-        if (isEditingState) {
-          state.approvalStatus = 'approved';
-          renderBillWebStatusStrip();
+        const created = await createExactInvoiceFromQuotation(workingDoc);
+        if (!created) {
+          if (isEditingState) {
+            renderBillWebStatusStrip();
+          } else {
+            renderDashboard();
+          }
         }
-        await createExactInvoiceFromQuotation(workingDoc);
+        return;
+      }
+
+      const linkedInvId = workingDoc && workingDoc.convertedInvoiceId ? sanitizeFirestoreId(workingDoc.convertedInvoiceId) : '';
+      let linkedInvExists = false;
+      if (linkedInvId && currentUser) {
+        const inList = cloudDocuments.find((d) => d.id === linkedInvId);
+        if (inList) {
+          linkedInvExists = inList.approvalStatus !== 'cancelled';
+        } else {
+          try {
+            const snapRes = await withWriteTimeout(getDoc(doc(db, 'users', currentUser.uid, 'documents', linkedInvId)), 4500);
+            linkedInvExists = !snapRes.timedOut && snapRes.value && snapRes.value.exists() && snapRes.value.data()?.approvalStatus !== 'cancelled';
+          } catch {
+            linkedInvExists = false;
+          }
+        }
+      }
+
+      if (linkedInvExists) {
+        const invLabel = workingDoc.convertedInvoiceNumber || linkedInvId;
+        const confirmed = await openAppConfirm(
+          'Linked Invoice Exists',
+          `Invoice ${invLabel} was created from this quotation. Continuing will cancel the linked invoice. Continue?`,
+          'Continue'
+        );
+        if (!confirmed) {
+          if (isEditingState) {
+            renderBillWebStatusStrip();
+          } else {
+            renderDashboard();
+          }
+          return;
+        }
+      }
+
+      if (currentUser && workingDoc && workingDoc.id && linkedInvExists) {
+        const uid = currentUser.uid;
+        const qtnId = sanitizeFirestoreId(workingDoc.id);
+        setCloudStatus('syncing', 'Updating...');
+        try {
+          const batch = writeBatch(db);
+          batch.update(doc(db, 'users', uid, 'documents', qtnId), {
+            approvalStatus: normalized,
+            status: 'saved',
+            updatedAt: serverTimestamp()
+          });
+          batch.update(doc(db, 'users', uid, 'documents', linkedInvId), {
+            approvalStatus: 'cancelled',
+            updatedAt: serverTimestamp()
+          });
+          const res = await withWriteTimeout(batch.commit(), 10000);
+          if (isEditingState) {
+            state.approvalStatus = normalized;
+            state.status = 'saved';
+            state.updatedAtMs = Date.now();
+            flushDraftSave();
+            renderBillWebStatusStrip();
+            updateEditorContextBar();
+          }
+          setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
+          showToast(res.timedOut ? 'Offline – will sync when online' : `Quotation set to ${getApprovalLabel(normalized)} & linked invoice cancelled.`);
+        } catch (err) {
+          setCloudStatus('synced', 'Sync Error');
+          await handleFirestoreError(err, OperationType.WRITE, `users/${uid}/documents/${qtnId}`);
+        }
         return;
       }
 
       if (isEditingState) {
         state.approvalStatus = normalized;
+        if (state.status === 'converted' && !linkedInvId) state.status = 'saved';
         renderBillWebStatusStrip();
         saveDraft();
-        if (state.id || hasMeaningfulContent(state)) {
+        if (state.id || hasCloudReadyContent(state)) {
           await saveCurrentDocument({ silent: true });
         }
         showToast(`Quotation status set to ${getApprovalLabel(normalized)}.`);
@@ -6079,21 +7077,62 @@ service cloud.firestore {
 
       if (!currentUser || !targetDoc || !targetDoc.id) return;
       const uid = currentUser.uid;
-      const calc = calculateTotalsForDoc(targetDoc);
+      const calc = calculateDocTotals(targetDoc);
       const payload = normalizeDocForCloud(
         { ...targetDoc, approvalStatus: normalized },
         calc,
         uid,
         sanitizeFirestoreId(targetDoc.id),
-        targetDoc.status || 'saved'
+        'saved'
       );
       setCloudStatus('syncing', 'Updating...');
       try {
-        await persistDocPayloadToCloud(payload, false);
-        setCloudStatus('synced', 'Cloud Synced');
-        showToast(`${targetDoc.docNumber || 'Quotation'} marked ${getApprovalLabel(normalized)}.`);
+        const res = await persistDocPayloadToCloud(payload, false);
+        setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
+        showToast(res.timedOut ? 'Offline – will sync when online' : `${targetDoc.docNumber || 'Quotation'} marked ${getApprovalLabel(normalized)}.`);
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/documents/${payload.id}`);
+        await handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/documents/${payload.id}`, payload);
+      }
+    }
+
+    async function cancelCloudInvoice(docItem) {
+      if (!currentUser || !docItem || !docItem.id) return;
+      if (docItem.docType !== 'invoice') return;
+      if (docItem.approvalStatus === 'cancelled') {
+        showToast('Invoice is already cancelled.');
+        return;
+      }
+      const ok = await openAppConfirm(
+        'Cancel GST Invoice',
+        `Cancel ${docItem.docNumber || 'this invoice'}? Its invoice number stays preserved as CANCELLED for GST records and is excluded from revenue totals.`,
+        'Cancel Invoice'
+      );
+      if (!ok) return;
+
+      const uid = currentUser.uid;
+      const invId = sanitizeFirestoreId(docItem.id);
+      const path = `users/${uid}/documents/${invId}`;
+      setCloudStatus('syncing', 'Cancelling...');
+      try {
+        const res = await withWriteTimeout(
+          updateDoc(doc(db, 'users', uid, 'documents', invId), {
+            approvalStatus: 'cancelled',
+            updatedAt: serverTimestamp()
+          }),
+          10000
+        );
+        if (state.id === invId) {
+          state.approvalStatus = 'cancelled';
+          state.updatedAtMs = Date.now();
+          flushDraftSave();
+          renderBillWebStatusStrip();
+          updateEditorContextBar();
+        }
+        setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
+        showToast(res.timedOut ? 'Offline – cancellation queued for sync.' : `Invoice ${docItem.docNumber || ''} marked CANCELLED.`);
+      } catch (err) {
+        setCloudStatus('synced', 'Sync Error');
+        await handleFirestoreError(err, OperationType.UPDATE, path);
       }
     }
 
@@ -6104,18 +7143,89 @@ service cloud.firestore {
       const path = `users/${uid}/documents/${safeId}`;
       try {
         setCloudStatus('syncing', 'Deleting...');
-        await deleteDoc(doc(db, 'users', uid, 'documents', safeId));
-        if (state.id === docId) {
-          state.id = null;
-          state.updatedAtMs = null;
-          saveDraft();
+        let target = cloudDocuments.find((d) => d.id === safeId) || null;
+        if (!target) {
+          try {
+            const snapRes = await withWriteTimeout(getDoc(doc(db, 'users', uid, 'documents', safeId)), 4500);
+            if (!snapRes.timedOut && snapRes.value && snapRes.value.exists()) {
+              target = { ...snapRes.value.data(), id: snapRes.value.id };
+            }
+          } catch {}
         }
+
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'users', uid, 'documents', safeId));
+
+        let clearedSrcQtnId = '';
+        let clearedConvertedInvId = '';
+        if (target && target.sourceQuotationId) {
+          const qtnId = sanitizeFirestoreId(target.sourceQuotationId);
+          let qtnExists = cloudDocuments.some((d) => d.id === qtnId);
+          if (!qtnExists) {
+            try {
+              const sRes = await withWriteTimeout(getDoc(doc(db, 'users', uid, 'documents', qtnId)), 4500);
+              qtnExists = !sRes.timedOut && sRes.value && sRes.value.exists();
+            } catch {}
+          }
+          if (qtnExists) {
+            clearedSrcQtnId = qtnId;
+            batch.update(doc(db, 'users', uid, 'documents', qtnId), {
+              convertedInvoiceId: '',
+              convertedInvoiceNumber: '',
+              status: 'saved',
+              approvalStatus: 'pending',
+              updatedAt: serverTimestamp()
+            });
+          }
+        }
+        if (target && target.convertedInvoiceId) {
+          const invId = sanitizeFirestoreId(target.convertedInvoiceId);
+          let invExists = cloudDocuments.some((d) => d.id === invId);
+          if (!invExists) {
+            try {
+              const sRes = await withWriteTimeout(getDoc(doc(db, 'users', uid, 'documents', invId)), 4500);
+              invExists = !sRes.timedOut && sRes.value && sRes.value.exists();
+            } catch {}
+          }
+          if (invExists) {
+            clearedConvertedInvId = invId;
+            batch.update(doc(db, 'users', uid, 'documents', invId), {
+              sourceQuotationId: '',
+              sourceQuotationNumber: '',
+              updatedAt: serverTimestamp()
+            });
+          }
+        }
+
+        const res = await withWriteTimeout(batch.commit(), 10000);
+
+        if (state.id === safeId) {
+          startNewDocument(state.docType || 'invoice');
+        } else {
+          if (clearedSrcQtnId && state.id === clearedSrcQtnId) {
+            state.convertedInvoiceId = '';
+            state.convertedInvoiceNumber = '';
+            state.status = 'saved';
+            state.approvalStatus = 'pending';
+            flushDraftSave();
+            renderBillWebStatusStrip();
+            updateEditorContextBar();
+          }
+          if (clearedConvertedInvId && state.id === clearedConvertedInvId) {
+            state.sourceQuotationId = '';
+            state.sourceQuotationNumber = '';
+            flushDraftSave();
+            renderBillWebStatusStrip();
+            updateEditorContextBar();
+          }
+        }
+
         pendingDeleteDocId = null;
-        setCloudStatus('synced', 'Cloud Synced');
-        showToast('Document deleted from cloud.');
+        setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
+        showToast(res.timedOut ? 'Offline – deletion queued for sync.' : 'Document deleted from cloud.');
       } catch (err) {
         setCloudStatus('synced', 'Sync Error');
-        handleFirestoreError(err, OperationType.DELETE, path);
+        await handleFirestoreError(err, OperationType.DELETE, path);
       }
     }
 
@@ -6125,16 +7235,22 @@ service cloud.firestore {
       const safeId = sanitizeFirestoreId(custId);
       const path = `users/${uid}/customers/${safeId}`;
       try {
-        await deleteDoc(doc(db, 'users', uid, 'customers', safeId));
+        await withWriteTimeout(deleteDoc(doc(db, 'users', uid, 'customers', safeId)), 10000);
         showToast('Customer removed from cloud.');
       } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, path);
+        await handleFirestoreError(err, OperationType.DELETE, path);
       }
     }
 
     async function openDocumentInEditor(savedDoc) {
       if (!savedDoc) return;
       await flushAutoSave();
+      cloudPhotoSizeBlocked = false;
+      remoteConflictDoc = null;
+      ignoredRemoteUpdatedAtMs = 0;
+      const conflictBanner = document.getElementById('remoteConflictBanner');
+      if (conflictBanner) conflictBanner.classList.add('hidden');
+
       const cloned = JSON.parse(JSON.stringify(savedDoc));
       const docType = cloned.docType === 'quotation' ? 'quotation' : 'invoice';
       state = {
@@ -6151,10 +7267,10 @@ service cloud.firestore {
         sourceQuotationNumber: cloned.sourceQuotationNumber || '',
         customer: { name: '', address: '', gstin: '', contact: '', ...(cloned.customer || {}) },
         items: Array.isArray(cloned.items) && cloned.items.length
-          ? cloned.items.map((it) => ({ description: '', image: '', qty: 1, unitPrice: '', ...it }))
+          ? cloned.items.slice(0, 25).map((it) => ({ description: '', image: '', qty: 1, unitPrice: '', ...it }))
           : [{ description: '', image: '', qty: 1, unitPrice: '' }],
         projectRows: Array.isArray(cloned.projectRows) && cloned.projectRows.length
-          ? cloned.projectRows.map((r) => ({ description: '', ...r }))
+          ? cloned.projectRows.slice(0, 15).map((r) => ({ description: '', ...r }))
           : [{ description: '' }],
         updatedAtMs: savedDoc.updatedAtMs || timestampToMs(savedDoc.updatedAt, savedDoc.savedAt)
       };
@@ -6169,6 +7285,12 @@ service cloud.firestore {
     async function duplicateDocumentIntoEditor(savedDoc) {
       if (!savedDoc) return;
       await flushAutoSave();
+      cloudPhotoSizeBlocked = false;
+      remoteConflictDoc = null;
+      ignoredRemoteUpdatedAtMs = 0;
+      const conflictBanner = document.getElementById('remoteConflictBanner');
+      if (conflictBanner) conflictBanner.classList.add('hidden');
+
       const cloned = JSON.parse(JSON.stringify(savedDoc));
       const docType = cloned.docType === 'quotation' ? 'quotation' : 'invoice';
       state = {
@@ -6187,10 +7309,10 @@ service cloud.firestore {
         docDate: getTodayISO(),
         customer: { name: '', address: '', gstin: '', contact: '', ...(cloned.customer || {}) },
         items: Array.isArray(cloned.items) && cloned.items.length
-          ? cloned.items.map((it) => ({ description: '', image: '', qty: 1, unitPrice: '', ...it }))
+          ? cloned.items.slice(0, 25).map((it) => ({ description: '', image: '', qty: 1, unitPrice: '', ...it }))
           : [{ description: '', image: '', qty: 1, unitPrice: '' }],
         projectRows: Array.isArray(cloned.projectRows) && cloned.projectRows.length
-          ? cloned.projectRows.map((r) => ({ description: '', ...r }))
+          ? cloned.projectRows.slice(0, 15).map((r) => ({ description: '', ...r }))
           : [{ description: '' }],
         updatedAtMs: null
       };
@@ -6206,7 +7328,7 @@ service cloud.firestore {
       if (!sourceDoc) return;
       if (sourceDoc.convertedInvoiceId) {
         const linked = cloudDocuments.find((d) => d.id === sourceDoc.convertedInvoiceId);
-        if (linked) {
+        if (linked && linked.approvalStatus !== 'cancelled') {
           await openDocumentInEditor(linked);
           return;
         }
@@ -6219,6 +7341,12 @@ service cloud.firestore {
 
     function startNewDocument(type) {
       const targetType = type || state.docType;
+      cloudPhotoSizeBlocked = false;
+      remoteConflictDoc = null;
+      ignoredRemoteUpdatedAtMs = 0;
+      const conflictBanner = document.getElementById('remoteConflictBanner');
+      if (conflictBanner) conflictBanner.classList.add('hidden');
+
       state = {
         id: null,
         status: 'saved',
@@ -6317,20 +7445,14 @@ service cloud.firestore {
         for (const ld of localDocs) {
           const docId = sanitizeFirestoreId(ld.id || ('doc_' + Date.now()));
           if (cloudDocuments.some((cd) => cd.id === docId)) continue;
-          const sub = (ld.items || []).reduce((acc, it) => acc + ((Number(it.qty) || 0) * (Number(it.unitPrice) || 0)), 0);
-          const payload = normalizeDocForCloud(ld, {
-            subtotal: sub,
-            cgst: 0,
-            sgst: 0,
-            igst: Math.max(0, (Number(ld.grandTotal) || sub) - sub),
-            grandTotal: Number(ld.grandTotal) || sub
-          }, uid, docId, 'saved');
+          const calc = calculateDocTotals(ld);
+          const payload = normalizeDocForCloud(ld, calc, uid, docId, 'saved');
           await persistDocPayloadToCloud(payload, false);
         }
 
         for (const lc of localCusts) {
-          if (!lc.name || !lc.name.trim()) continue;
-          if (cloudCustomers.some((cc) => cc.name.toLowerCase() === lc.name.trim().toLowerCase())) continue;
+          if (!lc.name || lc.name.trim().length < 2) continue;
+          if (cloudCustomers.some((cc) => String(cc.name || '').trim().toLowerCase() === lc.name.trim().toLowerCase())) continue;
           const custId = sanitizeFirestoreId(lc.id || ('cust_' + Date.now()));
           await setDoc(doc(db, 'users', uid, 'customers', custId), {
             id: custId,
@@ -6349,7 +7471,7 @@ service cloud.firestore {
         showToast('Local bills and clients synced to cloud!');
       } catch (err) {
         setCloudStatus('synced', 'Sync Error');
-        handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+        await handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -6421,13 +7543,16 @@ service cloud.firestore {
         if (!matchesPeriod(d.docDate, periodMode)) return false;
         if (!overridePeriodMode) {
           if (dashFilter !== 'all' && d.docType !== dashFilter) return false;
-          const pay = d.paymentStatus === 'paid' ? 'paid' : 'unpaid';
-          if (dashPayFilter !== 'all' && pay !== dashPayFilter) return false;
+          if (dashPayFilter !== 'all') {
+            if (d.docType !== 'invoice' || d.approvalStatus === 'cancelled') return false;
+            const pay = d.paymentStatus === 'paid' ? 'paid' : 'unpaid';
+            if (pay !== dashPayFilter) return false;
+          }
         }
         if (!q || overridePeriodMode) return true;
         const itemText = (d.items || []).map((i) => i.description || '').join(' ');
         const appLabel = getApprovalLabel(d.approvalStatus || (d.docType === 'invoice' ? 'approved' : 'pending'));
-        const payLabel = getPaymentLabel(d.paymentStatus || 'unpaid');
+        const payLabel = d.docType === 'invoice' ? getPaymentLabel(d.paymentStatus || 'unpaid') : '';
         const hay = `${d.docNumber} ${d.customer?.name || ''} ${d.customer?.contact || ''} ${d.docDate} ${appLabel} ${payLabel} ${itemText}`.toLowerCase();
         return hay.includes(q);
       });
@@ -6440,7 +7565,7 @@ service cloud.firestore {
           return (Number(b.grandTotal) || 0) - (Number(a.grandTotal) || 0);
         }
         if (sortMode === 'number') {
-          return String(b.docNumber || '').localeCompare(String(a.docNumber || ''));
+          return String(a.docNumber || '').localeCompare(String(b.docNumber || ''), undefined, { numeric: true, sensitivity: 'base' });
         }
         return (b.updatedAtMs || 0) - (a.updatedAtMs || 0);
       });
@@ -6449,7 +7574,7 @@ service cloud.firestore {
     }
 
     function computeRevenueBreakdown(docs, mode) {
-      const invoices = (docs || []).filter((d) => d.docType === 'invoice');
+      const invoices = (docs || []).filter((d) => d.docType === 'invoice' && d.approvalStatus !== 'cancelled');
       const map = new Map();
       const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -6500,7 +7625,7 @@ service cloud.firestore {
       const rows = computeRevenueBreakdown(sourceDocs, breakdownTab);
 
       if (rows.length === 0) {
-        container.innerHTML = '<div style="padding: 22px 18px; text-align: center; font-size: 13px; color: var(--md-ink-muted);">No GST invoices in this period yet. Approve a quotation or create an invoice to track daily, monthly &amp; yearly earnings.</div>';
+        container.innerHTML = '<div style="padding: 22px 18px; text-align: center; font-size: 13px; color: var(--md-ink-muted);">No active GST invoices in this period yet. Approve a quotation or create an invoice to track daily, monthly &amp; yearly earnings.</div>';
         return;
       }
 
@@ -6533,6 +7658,7 @@ service cloud.firestore {
           <td style="text-align: right; font-weight: 600; color: ${row.unpaid > 0 ? '#9a3412' : 'var(--md-ink-muted)'};" class="tabular">${formatINR(row.unpaid)}</td>
         `;
         tr.querySelector('.breakdown-period-btn').addEventListener('click', () => {
+          dashVisibleLimit = DASH_PAGE_SIZE;
           if (breakdownTab === 'day') {
             dashPeriodMode = 'day';
             dashFilterDay = row.key;
@@ -6550,6 +7676,13 @@ service cloud.firestore {
 
       container.innerHTML = '';
       container.appendChild(table);
+    }
+
+    function escapeCsvFormulaCell(value) {
+      if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+      const s = String(value ?? '');
+      const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
     }
 
     async function exportBillsToExcel() {
@@ -6580,8 +7713,12 @@ service cloud.firestore {
 
       const billRows = docsToExport.map((d, i) => {
         const isInv = d.docType === 'invoice';
-        const approvalLabel = isInv ? 'N/A (Invoice)' : getApprovalLabel(d.approvalStatus || 'pending');
-        const payLabel = getPaymentLabel(d.paymentStatus || 'unpaid');
+        const calc = calculateDocTotals(d);
+        const isCancelledInv = isInv && d.approvalStatus === 'cancelled';
+        const docStatusLabel = isInv
+          ? (isCancelledInv ? 'Cancelled' : 'Active')
+          : getApprovalLabel(d.approvalStatus || 'pending');
+        const payLabel = isInv ? getPaymentLabel(d.paymentStatus || 'unpaid') : 'N/A (Quotation)';
         const linked = isInv
           ? (d.sourceQuotationNumber ? `From ${d.sourceQuotationNumber}` : '')
           : (d.convertedInvoiceNumber ? `Invoice ${d.convertedInvoiceNumber}` : '');
@@ -6600,12 +7737,14 @@ service cloud.firestore {
           'Client Contact': d.customer?.contact || '',
           'Client GSTIN': d.customer?.gstin || '',
           'Client Address': d.customer?.address || '',
-          'Approval Status': approvalLabel,
+          'Status': docStatusLabel,
+          'Approval Status': isInv ? (isCancelledInv ? 'Cancelled' : 'Approved') : getApprovalLabel(d.approvalStatus || 'pending'),
           'Payment Status': payLabel,
           'Linked Document': linked,
-          'Subtotal (INR)': Number((Number(d.subtotal) || 0).toFixed(2)),
-          'GST Tax (INR)': Number((Number(d.taxTotal) || 0).toFixed(2)),
-          'Grand Total (INR)': Number((Number(d.grandTotal) || 0).toFixed(2)),
+          'Subtotal (INR)': Number((calc.subtotal || 0).toFixed(2)),
+          'GST Tax (INR)': Number((calc.taxTotal || 0).toFixed(2)),
+          'Round Off (INR)': Number((calc.roundOff || 0).toFixed(2)),
+          'Grand Total (INR)': Number((calc.grandTotal || 0).toFixed(2)),
           'Items Summary': itemsSummary
         };
       });
@@ -6651,14 +7790,23 @@ service cloud.firestore {
         XLSX.writeFile(wb, `${filenameBase}.xlsx`);
         showToast(`Exported ${billRows.length} bills to ${filenameBase}.xlsx`);
       } catch (err) {
-        // Offline-safe UTF-8 BOM CSV fallback opens cleanly in Microsoft Excel
+        // Offline-safe UTF-8 BOM CSV fallback with formula-injection protection & summary section
         const headers = Object.keys(billRows[0]);
         const csvLines = [
-          headers.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(','),
+          headers.map((h) => escapeCsvFormulaCell(h)).join(','),
           ...billRows.map((row) =>
-            headers.map((h) => `"${String(row[h] ?? '').replace(/"/g, '""')}"`).join(',')
+            headers.map((h) => escapeCsvFormulaCell(row[h])).join(',')
           )
         ];
+        if (summaryRows.length > 0) {
+          const sumHeaders = Object.keys(summaryRows[0]);
+          csvLines.push('');
+          csvLines.push(escapeCsvFormulaCell('Revenue Summary (Active Invoices Only)'));
+          csvLines.push(sumHeaders.map((h) => escapeCsvFormulaCell(h)).join(','));
+          summaryRows.forEach((row) => {
+            csvLines.push(sumHeaders.map((h) => escapeCsvFormulaCell(row[h])).join(','));
+          });
+        }
         const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -6668,7 +7816,7 @@ service cloud.firestore {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        showToast(`Exported ${billRows.length} bills as Excel-compatible ${filenameBase}.csv`);
+        showToast(`Exported ${billRows.length} bills & summary as ${filenameBase}.csv`);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -6717,15 +7865,17 @@ service cloud.firestore {
         subEl.textContent = `${periodLabel} · All bills auto-save across mobile & office.`;
       }
 
-      const invoices = periodDocs.filter((d) => d.docType === 'invoice');
-      const quotations = periodDocs.filter((d) => d.docType === 'quotation');
-      const paidInvoices = invoices.filter((d) => d.paymentStatus === 'paid');
-      const unpaidInvoices = invoices.filter((d) => d.paymentStatus !== 'paid');
+      const activeInvoices = periodDocs.filter((d) => d.docType === 'invoice' && d.approvalStatus !== 'cancelled');
+      const cancelledInvCount = periodDocs.filter((d) => d.docType === 'invoice' && d.approvalStatus === 'cancelled').length;
+      const activeQuotations = periodDocs.filter((d) => d.docType === 'quotation' && d.approvalStatus !== 'declined' && d.approvalStatus !== 'cancelled');
+      const excludedQtnCount = periodDocs.filter((d) => d.docType === 'quotation' && (d.approvalStatus === 'declined' || d.approvalStatus === 'cancelled')).length;
+      const paidInvoices = activeInvoices.filter((d) => d.paymentStatus === 'paid');
+      const unpaidInvoices = activeInvoices.filter((d) => d.paymentStatus !== 'paid');
 
       const paidSum = paidInvoices.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
       const unpaidSum = unpaidInvoices.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
-      const invSum = invoices.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
-      const qtnSum = quotations.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
+      const invSum = activeInvoices.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
+      const qtnSum = activeQuotations.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
 
       const setText = (id, text) => {
         const el = document.getElementById(id);
@@ -6734,29 +7884,30 @@ service cloud.firestore {
       setText('kpiPaidAmount', formatINR(paidSum));
       setText('kpiPaidCount', `${paidInvoices.length} paid invoice${paidInvoices.length === 1 ? '' : 's'} · ${periodLabel}`);
       setText('kpiUnpaidAmount', formatINR(unpaidSum));
-      setText('kpiUnpaidCount', `${unpaidInvoices.length} unpaid invoice${unpaidInvoices.length === 1 ? '' : 's'}`);
+      setText('kpiUnpaidCount', `${unpaidInvoices.length} unpaid active invoice${unpaidInvoices.length === 1 ? '' : 's'}`);
       setText('kpiInvoiceAmount', formatINR(invSum));
-      setText('kpiInvoiceCount', `${invoices.length} invoice${invoices.length === 1 ? '' : 's'} in period`);
+      setText('kpiInvoiceCount', `${activeInvoices.length} active invoice${activeInvoices.length === 1 ? '' : 's'}${cancelledInvCount ? ` (${cancelledInvCount} cancelled excluded)` : ''}`);
       setText('kpiQuotationAmount', formatINR(qtnSum));
-      setText('kpiQuotationCount', `${quotations.length} quotation${quotations.length === 1 ? '' : 's'} in period`);
+      setText('kpiQuotationCount', `${activeQuotations.length} active quotation${activeQuotations.length === 1 ? '' : 's'}${excludedQtnCount ? ` (${excludedQtnCount} declined/cancelled excluded)` : ''}`);
 
       renderBreakdownPanel(periodDocs);
 
-      // Show resume draft button if user has an active local draft
+      // Show Resume & Discard draft buttons if user has an active local draft
       const savedDraft = readStorage(getScopedDraftKey(), null);
+      const hasMeaningfulDraft = Boolean(savedDraft && hasMeaningfulContent(savedDraft));
       const resumeBtn = document.getElementById('btnDashResumeDraft');
-      if (resumeBtn) {
-        const hasMeaningfulDraft = Boolean(
-          savedDraft && hasMeaningfulContent(savedDraft)
-        );
-        resumeBtn.classList.toggle('hidden', !hasMeaningfulDraft);
-      }
+      const discardBtn = document.getElementById('btnDashDiscardDraft');
+      if (resumeBtn) resumeBtn.classList.toggle('hidden', !hasMeaningfulDraft);
+      if (discardBtn) discardBtn.classList.toggle('hidden', !hasMeaningfulDraft);
 
       const filtered = getFilteredDashboardDocs();
+      const loadMoreWrap = document.getElementById('dashLoadMoreWrap');
+      const pageMeta = document.getElementById('dashPaginationMeta');
 
       const container = document.getElementById('dashDocsContainer');
       if (!container) return;
       if (filtered.length === 0) {
+        if (loadMoreWrap) loadMoreWrap.classList.add('hidden');
         container.innerHTML = `
           <div style="padding: 40px 20px; text-align: center; color: var(--md-ink-muted);">
             <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--md-on-surface);">
@@ -6768,6 +7919,14 @@ service cloud.firestore {
           </div>
         `;
         return;
+      }
+
+      const visibleDocs = filtered.slice(0, dashVisibleLimit);
+      if (loadMoreWrap) {
+        loadMoreWrap.classList.toggle('hidden', filtered.length <= visibleDocs.length);
+      }
+      if (pageMeta) {
+        pageMeta.textContent = `Showing ${visibleDocs.length} of ${filtered.length} bills`;
       }
 
       const table = document.createElement('table');
@@ -6787,10 +7946,11 @@ service cloud.firestore {
       `;
 
       const tbody = table.querySelector('tbody');
-      filtered.forEach((docItem) => {
+      visibleDocs.forEach((docItem) => {
         const tr = document.createElement('tr');
         const isInv = docItem.docType === 'invoice';
         const isPaid = docItem.paymentStatus === 'paid';
+        const isCancelledInv = isInv && docItem.approvalStatus === 'cancelled';
         const appStatus = docItem.approvalStatus || (isInv ? 'approved' : 'pending');
         const itemCount = (docItem.items || []).filter((i) => (i.description || '').trim() || Number(i.unitPrice) > 0 || i.image).length || (docItem.items || []).length;
         const photoCount = (docItem.items || []).filter((i) => Boolean(i.image)).length;
@@ -6799,7 +7959,36 @@ service cloud.firestore {
         if (!isInv && docItem.convertedInvoiceNumber) metaParts.push(`Invoice: ${docItem.convertedInvoiceNumber}`);
         if (isInv && docItem.sourceQuotationNumber) metaParts.push(`From: ${docItem.sourceQuotationNumber}`);
 
-        const isConfirmingDel = pendingDeleteDocId === docItem.id;
+        const isConfirmingDel = !isInv && pendingDeleteDocId === docItem.id;
+
+        const statusHtml = isInv
+          ? `
+            <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <div class="pay-toggle-group" role="group" aria-label="Payment status for ${escapeHtml(docItem.docNumber || 'invoice')}">
+                <button type="button" class="pay-toggle-btn unpaid btn-dash-pay-opt ${!isPaid ? 'active' : ''}" data-pay="unpaid" aria-pressed="${!isPaid}">Unpaid</button>
+                <button type="button" class="pay-toggle-btn paid btn-dash-pay-opt ${isPaid ? 'active' : ''}" data-pay="paid" aria-pressed="${isPaid}">Paid ✓</button>
+              </div>
+              ${isCancelledInv ? '<span class="web-status-pill cancelled">CANCELLED</span>' : ''}
+            </div>
+          `
+          : `
+            <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+              <select class="dash-inline-select sel-dash-approval" aria-label="Approval status for ${escapeHtml(docItem.docNumber || 'quotation')}">
+                <option value="pending" ${appStatus === 'pending' ? 'selected' : ''}>Not Approved</option>
+                <option value="approved" ${appStatus === 'approved' ? 'selected' : ''}>Approved</option>
+                <option value="declined" ${appStatus === 'declined' ? 'selected' : ''}>Declined</option>
+                <option value="cancelled" ${appStatus === 'cancelled' ? 'selected' : ''}>Cancelled</option>
+              </select>
+            </div>
+          `;
+
+        const deleteOrCancelHtml = isInv
+          ? (isCancelledInv
+            ? '<span class="web-status-pill cancelled" style="font-size:10.5px;">CANCELLED</span>'
+            : '<button type="button" class="btn btn-ghost btn-sm btn-dash-cancel-inv" style="color: var(--md-danger);">Cancel Invoice</button>')
+          : (isConfirmingDel
+            ? '<button type="button" class="btn btn-sm btn-dash-confirm-del" style="background: var(--md-danger); border-color: var(--md-danger); color: #fff;">Confirm?</button><button type="button" class="btn btn-ghost btn-sm btn-dash-cancel-del">Cancel</button>'
+            : '<button type="button" class="btn btn-ghost btn-sm btn-dash-del" style="color: var(--md-danger);">Delete</button>');
 
         tr.innerHTML = `
           <td>
@@ -6817,21 +8006,7 @@ service cloud.firestore {
             <div style="font-weight: 500;">${escapeHtml(formatDisplayDate(docItem.docDate) || '—')}</div>
             <div class="dash-sub-meta">${escapeHtml(getFinancialYearInfo(docItem.docDate).label)} · Updated ${escapeHtml(formatUpdatedLabel(docItem.updatedAtMs))}</div>
           </td>
-          <td>
-            <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
-              <button type="button" class="web-status-pill ${isPaid ? 'paid' : 'unpaid'} btn-dash-toggle-pay" title="Click to toggle Paid / Unpaid">
-                ${isPaid ? 'PAID ✓' : 'UNPAID'}
-              </button>
-              ${!isInv ? `
-                <select class="dash-inline-select sel-dash-approval" aria-label="Approval status for ${escapeHtml(docItem.docNumber || 'quotation')}">
-                  <option value="pending" ${appStatus === 'pending' ? 'selected' : ''}>Not Approved</option>
-                  <option value="approved" ${appStatus === 'approved' ? 'selected' : ''}>Approved</option>
-                  <option value="declined" ${appStatus === 'declined' ? 'selected' : ''}>Declined</option>
-                  <option value="cancelled" ${appStatus === 'cancelled' ? 'selected' : ''}>Cancelled</option>
-                </select>
-              ` : ''}
-            </div>
-          </td>
+          <td>${statusHtml}</td>
           <td style="text-align: right; font-weight: 700; color: var(--md-primary);" class="tabular">
             ${formatINR(docItem.grandTotal || 0)}
           </td>
@@ -6841,15 +8016,17 @@ service cloud.firestore {
               ${!isInv ? `<button type="button" class="btn btn-sm btn-dash-convert" title="Open or create exact GST Invoice">${docItem.convertedInvoiceId ? 'Open Invoice' : 'To Invoice'}</button>` : ''}
               <button type="button" class="btn btn-sm btn-dash-dup">Duplicate</button>
               <button type="button" class="btn btn-sm btn-dash-pdf">PDF</button>
-              ${isConfirmingDel
-                ? '<button type="button" class="btn btn-sm btn-dash-confirm-del" style="background: var(--md-danger); border-color: var(--md-danger); color: #fff;">Confirm?</button><button type="button" class="btn btn-ghost btn-sm btn-dash-cancel-del">Cancel</button>'
-                : '<button type="button" class="btn btn-ghost btn-sm btn-dash-del" style="color: var(--md-danger);">Delete</button>'}
+              ${deleteOrCancelHtml}
             </div>
           </td>
         `;
 
-        tr.querySelector('.btn-dash-toggle-pay').addEventListener('click', () => {
-          setDocumentPaymentStatus(docItem, isPaid ? 'unpaid' : 'paid');
+        tr.querySelectorAll('.btn-dash-pay-opt').forEach((payOptBtn) => {
+          payOptBtn.addEventListener('click', () => {
+            const nextPay = payOptBtn.dataset.pay === 'paid' ? 'paid' : 'unpaid';
+            if ((isPaid ? 'paid' : 'unpaid') === nextPay) return;
+            setDocumentPaymentStatus(docItem, nextPay);
+          });
         });
         const appSel = tr.querySelector('.sel-dash-approval');
         if (appSel) {
@@ -6862,11 +8039,15 @@ service cloud.firestore {
         const convBtn = tr.querySelector('.btn-dash-convert');
         if (convBtn) convBtn.addEventListener('click', () => convertQuotationToInvoice(docItem));
         tr.querySelector('.btn-dash-dup').addEventListener('click', () => duplicateDocumentIntoEditor(docItem));
-        tr.querySelector('.btn-dash-pdf').addEventListener('click', async () => {
-          await openDocumentInEditor(docItem);
-          await downloadPdfDocument();
+        const pdfBtn = tr.querySelector('.btn-dash-pdf');
+        pdfBtn.addEventListener('click', async () => {
+          await downloadPdfDocument(null, docItem, pdfBtn);
         });
 
+        const cancelInvBtn = tr.querySelector('.btn-dash-cancel-inv');
+        if (cancelInvBtn) {
+          cancelInvBtn.addEventListener('click', () => cancelCloudInvoice(docItem));
+        }
         const delBtn = tr.querySelector('.btn-dash-del');
         if (delBtn) {
           delBtn.addEventListener('click', () => {
@@ -6924,10 +8105,15 @@ service cloud.firestore {
           el.className = 'history-item';
           const isInv = docItem.docType === 'invoice';
           const isPaid = docItem.paymentStatus === 'paid';
+          const isCancelledInv = isInv && docItem.approvalStatus === 'cancelled';
           const typeLabel = isInv ? 'GST Tax Invoice' : 'Quotation';
-          const appBadge = !isInv
-            ? `<span class="web-status-pill ${docItem.approvalStatus || 'pending'}" style="font-size:10px; padding:2px 7px;">${escapeHtml(getApprovalLabel(docItem.approvalStatus || 'pending'))}</span>`
-            : '';
+          const badgesHtml = isInv
+            ? `<span class="web-status-pill ${isPaid ? 'paid' : 'unpaid'}" style="font-size:10px; padding:2px 7px;">${isPaid ? 'PAID' : 'UNPAID'}</span>${isCancelledInv ? '<span class="web-status-pill cancelled" style="font-size:10px; padding:2px 7px;">CANCELLED</span>' : ''}`
+            : `<span class="web-status-pill ${docItem.approvalStatus || 'pending'}" style="font-size:10px; padding:2px 7px;">${escapeHtml(getApprovalLabel(docItem.approvalStatus || 'pending'))}</span>`;
+          const actionRightHtml = isInv
+            ? (isCancelledInv ? '' : '<button type="button" class="btn btn-ghost btn-sm btn-cancel-inv-hist" style="margin-left:auto; color: var(--md-danger);">Cancel Invoice</button>')
+            : '<button type="button" class="btn btn-ghost btn-sm btn-del-doc" style="margin-left:auto; color: var(--md-danger);">Delete</button>';
+
           el.innerHTML = `
             <div class="history-item-top">
               <div class="history-item-title">${escapeHtml(docItem.docNumber || 'Untitled')}</div>
@@ -6941,19 +8127,28 @@ service cloud.firestore {
               <span>${formatDisplayDate(docItem.docDate)}</span>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
-              <span class="web-status-pill ${isPaid ? 'paid' : 'unpaid'}" style="font-size:10px; padding:2px 7px;">${isPaid ? 'PAID' : 'UNPAID'}</span>
-              ${appBadge}
+              ${badgesHtml}
             </div>
             <div class="history-item-actions">
               <button type="button" class="btn btn-tonal btn-sm btn-load-doc">Reopen</button>
               <button type="button" class="btn btn-sm btn-dup-doc">Duplicate</button>
-              <button type="button" class="btn btn-ghost btn-sm btn-del-doc" style="margin-left:auto; color: var(--md-danger);">Delete</button>
+              ${actionRightHtml}
             </div>
           `;
 
           el.querySelector('.btn-load-doc').addEventListener('click', () => openDocumentInEditor(docItem));
           el.querySelector('.btn-dup-doc').addEventListener('click', () => duplicateDocumentIntoEditor(docItem));
-          el.querySelector('.btn-del-doc').addEventListener('click', () => deleteCloudDocument(docItem.id));
+          const cancelHistBtn = el.querySelector('.btn-cancel-inv-hist');
+          if (cancelHistBtn) {
+            cancelHistBtn.addEventListener('click', () => cancelCloudInvoice(docItem));
+          }
+          const delDocBtn = el.querySelector('.btn-del-doc');
+          if (delDocBtn) {
+            delDocBtn.addEventListener('click', async () => {
+              const ok = await openAppConfirm('Delete Quotation', `Delete ${docItem.docNumber || 'this quotation'} from cloud?`, 'Delete');
+              if (ok) deleteCloudDocument(docItem.id);
+            });
+          }
 
           docsListEl.appendChild(el);
         });
@@ -7013,7 +8208,7 @@ service cloud.firestore {
     }
 
     /* ========================================================================
-       CLOUD SUBSCRIPTIONS (AUTH-GATED, QUOTA-BOUNDED)
+       CLOUD SUBSCRIPTIONS (AUTH-GATED, REAL-TIME)
        ======================================================================== */
     function detachCloudListeners() {
       if (unsubDocs) { unsubDocs(); unsubDocs = null; }
@@ -7024,6 +8219,9 @@ service cloud.firestore {
       cloudCompany = null;
       cloudCompanyExists = false;
       pendingDeleteDocId = null;
+      remoteConflictDoc = null;
+      const conflictBanner = document.getElementById('remoteConflictBanner');
+      if (conflictBanner) conflictBanner.classList.add('hidden');
     }
 
     function attachCloudListeners(user) {
@@ -7033,7 +8231,7 @@ service cloud.firestore {
       setCloudStatus('syncing', 'Syncing...');
 
       const docsPath = `users/${uid}/documents`;
-      const docsQuery = query(collection(db, 'users', uid, 'documents'), where('ownerId', '==', uid), limit(200));
+      const docsQuery = query(collection(db, 'users', uid, 'documents'), orderBy('updatedAt', 'desc'));
       unsubDocs = onSnapshot(docsQuery, (snapshot) => {
         cloudDocuments = snapshot.docs
           .map((d) => {
@@ -7046,6 +8244,25 @@ service cloud.firestore {
           })
           .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
 
+        // Remote conflict detection for open document edited from another device
+        if (activeView === 'editor' && state.id && !isCloudSaving) {
+          const remote = cloudDocuments.find((d) => d.id === state.id);
+          const conflictBanner = document.getElementById('remoteConflictBanner');
+          if (
+            remote &&
+            remote.updatedAtMs &&
+            state.updatedAtMs &&
+            remote.updatedAtMs > state.updatedAtMs + 2500 &&
+            remote.updatedAtMs !== ignoredRemoteUpdatedAtMs
+          ) {
+            remoteConflictDoc = remote;
+            if (conflictBanner) conflictBanner.classList.remove('hidden');
+          } else if (conflictBanner && !remoteConflictDoc) {
+            conflictBanner.classList.add('hidden');
+          }
+        }
+
+        checkDuplicateDocNumberWarning();
         setCloudStatus(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Cloud Synced' : 'Offline');
         const rulesBanner = document.getElementById('rulesAlertBanner');
         if (rulesBanner) rulesBanner.classList.add('hidden');
@@ -7057,7 +8274,7 @@ service cloud.firestore {
       });
 
       const custsPath = `users/${uid}/customers`;
-      const custsQuery = query(collection(db, 'users', uid, 'customers'), where('ownerId', '==', uid), limit(200));
+      const custsQuery = query(collection(db, 'users', uid, 'customers'), orderBy('name', 'asc'));
       unsubCustomers = onSnapshot(custsQuery, (snapshot) => {
         cloudCustomers = snapshot.docs
           .map((d) => ({ ...d.data(), id: d.id }))
@@ -7084,6 +8301,7 @@ service cloud.firestore {
           cloudCompany = null;
         }
         renderCompanyHeaderAndFooter();
+        updateCompanyGstinWarning();
         if (!state.id && !state.customer?.name) {
           state.docNumber = getNextDocNumber(state.docType);
           const docNumEl = document.getElementById('docNumber');
@@ -7127,6 +8345,7 @@ service cloud.firestore {
       document.getElementById('cfgBankBranch').value = co.bank.branch;
       document.getElementById('cfgBankIfsc').value = co.bank.ifsc;
       document.getElementById('cfgBankGpay').value = co.bank.gpay || '';
+      updateCompanyGstinFieldError();
       autoResizeTextarea(document.getElementById('cfgAddress'));
     }
 
@@ -7224,7 +8443,11 @@ service cloud.firestore {
       if (signOutBtn) {
         signOutBtn.addEventListener('click', async () => {
           closeAllDrawers();
+          await flushAutoSave();
+          await saveCustomerToDirectory(state.customer).catch(() => {});
+          detachCloudListeners();
           await signOut(auth);
+          startNewDocument('invoice');
           showToast('Signed out securely.');
         });
       }
@@ -7235,16 +8458,18 @@ service cloud.firestore {
        ======================================================================== */
     function wireEvents() {
       function switchDocType(nextType) {
+        if (state.id) {
+          showToast("Type can't be changed on a saved document – use Duplicate or Approve & Create Invoice.");
+          return;
+        }
         if (state.docType === nextType) return;
         const prevDefault = getNextDocNumber(state.docType);
         const oldPrefix = state.docType === 'invoice' ? COMPANY_CONFIG.invoicePrefix : COMPANY_CONFIG.quotationPrefix;
 
         state.docType = nextType;
-        if (!state.id) {
-          state.approvalStatus = nextType === 'invoice' ? 'approved' : 'pending';
-        }
+        state.approvalStatus = nextType === 'invoice' ? 'approved' : 'pending';
 
-        if (!state.id || !state.docNumber || state.docNumber === prevDefault || state.docNumber.startsWith(oldPrefix)) {
+        if (!state.docNumber || state.docNumber === prevDefault || state.docNumber.startsWith(oldPrefix)) {
           state.docNumber = getNextDocNumber(nextType);
           document.getElementById('docNumber').value = state.docNumber;
         }
@@ -7280,26 +8505,42 @@ service cloud.firestore {
         }
       });
 
+      document.getElementById('btnDashDiscardDraft').addEventListener('click', () => {
+        localStorage.removeItem(getScopedDraftKey());
+        if (!state.id) startNewDocument('invoice');
+        renderDashboard();
+        showToast('Local draft discarded.');
+      });
+
+      document.getElementById('btnDashLoadMore').addEventListener('click', () => {
+        dashVisibleLimit += DASH_PAGE_SIZE;
+        renderDashboard();
+      });
+
       document.querySelectorAll('[data-period-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          dashVisibleLimit = DASH_PAGE_SIZE;
           dashPeriodMode = btn.dataset.periodMode || 'all';
           renderDashboard();
         });
       });
 
       document.getElementById('dashDayInput').addEventListener('change', (e) => {
+        dashVisibleLimit = DASH_PAGE_SIZE;
         dashFilterDay = e.target.value || getTodayISO();
         dashPeriodMode = 'day';
         renderDashboard();
       });
 
       document.getElementById('dashMonthInput').addEventListener('change', (e) => {
+        dashVisibleLimit = DASH_PAGE_SIZE;
         dashFilterMonth = e.target.value || getTodayISO().slice(0, 7);
         dashPeriodMode = 'month';
         renderDashboard();
       });
 
       document.getElementById('dashYearSelect').addEventListener('change', (e) => {
+        dashVisibleLimit = DASH_PAGE_SIZE;
         dashFilterYear = e.target.value || getTodayISO().slice(0, 4);
         dashPeriodMode = 'year';
         renderDashboard();
@@ -7307,6 +8548,7 @@ service cloud.firestore {
 
       document.querySelectorAll('[data-dash-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          dashVisibleLimit = DASH_PAGE_SIZE;
           dashFilter = btn.dataset.dashFilter || 'all';
           renderDashboard();
         });
@@ -7314,6 +8556,7 @@ service cloud.firestore {
 
       document.querySelectorAll('[data-pay-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          dashVisibleLimit = DASH_PAGE_SIZE;
           dashPayFilter = btn.dataset.payFilter || 'all';
           renderDashboard();
         });
@@ -7328,8 +8571,14 @@ service cloud.firestore {
 
       document.getElementById('btnExportExcel').addEventListener('click', exportBillsToExcel);
 
-      document.getElementById('dashSearch').addEventListener('input', renderDashboard);
-      document.getElementById('dashSort').addEventListener('change', renderDashboard);
+      document.getElementById('dashSearch').addEventListener('input', () => {
+        dashVisibleLimit = DASH_PAGE_SIZE;
+        renderDashboard();
+      });
+      document.getElementById('dashSort').addEventListener('change', () => {
+        dashVisibleLimit = DASH_PAGE_SIZE;
+        renderDashboard();
+      });
 
       document.getElementById('btnImportLocalToCloud').addEventListener('click', importLocalRecordsToCloud);
       document.getElementById('btnDismissLocalSync').addEventListener('click', () => {
@@ -7344,6 +8593,61 @@ service cloud.firestore {
         } catch {
           showToast('Please copy the rules from firestore.rules in your project folder.');
         }
+      });
+
+      // Remote Conflict Banner
+      document.getElementById('btnReloadRemoteDoc').addEventListener('click', async () => {
+        if (remoteConflictDoc) {
+          const target = remoteConflictDoc;
+          remoteConflictDoc = null;
+          ignoredRemoteUpdatedAtMs = 0;
+          await openDocumentInEditor(target);
+        }
+      });
+      document.getElementById('btnKeepEditingRemote').addEventListener('click', () => {
+        if (remoteConflictDoc && remoteConflictDoc.updatedAtMs) {
+          ignoredRemoteUpdatedAtMs = remoteConflictDoc.updatedAtMs;
+        }
+        remoteConflictDoc = null;
+        document.getElementById('remoteConflictBanner').classList.add('hidden');
+      });
+
+      // Company GSTIN Warning Banner
+      document.getElementById('btnOpenCompanyForGstin').addEventListener('click', () => {
+        populateCompanyDrawer();
+        openDrawer('companyDrawer');
+        document.getElementById('cfgGstin').focus();
+      });
+
+      // App Confirm Modal
+      document.getElementById('btnCloseAppConfirm').addEventListener('click', () => closeAppConfirm(false));
+      document.getElementById('btnCancelAppConfirm').addEventListener('click', () => closeAppConfirm(false));
+      document.getElementById('btnOkAppConfirm').addEventListener('click', () => closeAppConfirm(true));
+      document.getElementById('appConfirmModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeAppConfirm(false);
+      });
+
+      // GSTIN Print / PDF Guard Modal
+      const closeGstinModal = () => {
+        document.getElementById('gstinBlockModal').classList.add('hidden');
+        pendingGstinContinueAction = null;
+      };
+      document.getElementById('btnCloseGstinModal').addEventListener('click', closeGstinModal);
+      document.getElementById('btnCancelGstinModal').addEventListener('click', closeGstinModal);
+      document.getElementById('btnOpenCompanyFromGstinModal').addEventListener('click', () => {
+        closeGstinModal();
+        populateCompanyDrawer();
+        openDrawer('companyDrawer');
+        document.getElementById('cfgGstin').focus();
+      });
+      document.getElementById('btnContinueWithoutGstin').addEventListener('click', () => {
+        const fn = pendingGstinContinueAction;
+        document.getElementById('gstinBlockModal').classList.add('hidden');
+        pendingGstinContinueAction = null;
+        if (typeof fn === 'function') fn();
+      });
+      document.getElementById('gstinBlockModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeGstinModal();
       });
 
       document.getElementById('tabInvoice').addEventListener('click', () => switchDocType('invoice'));
@@ -7362,8 +8666,11 @@ service cloud.firestore {
         convertQuotationToInvoice(state);
       });
 
-      document.getElementById('editorPaymentToggle').addEventListener('click', () => {
-        setDocumentPaymentStatus(state, state.paymentStatus === 'paid' ? 'unpaid' : 'paid');
+      document.getElementById('btnPayUnpaid').addEventListener('click', () => {
+        if (state.paymentStatus !== 'unpaid') setDocumentPaymentStatus(state, 'unpaid');
+      });
+      document.getElementById('btnPayPaid').addEventListener('click', () => {
+        if (state.paymentStatus !== 'paid') setDocumentPaymentStatus(state, 'paid');
       });
       document.getElementById('billPaymentBadge').addEventListener('click', () => {
         setDocumentPaymentStatus(state, state.paymentStatus === 'paid' ? 'unpaid' : 'paid');
@@ -7396,6 +8703,7 @@ service cloud.firestore {
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
+          flushDraftSave();
           flushAutoSave();
         }
       });
@@ -7472,6 +8780,7 @@ service cloud.firestore {
       // Document Meta & Customer Fields
       document.getElementById('docNumber').addEventListener('input', (e) => {
         state.docNumber = e.target.value;
+        checkDuplicateDocNumberWarning();
         syncPrintMirrors();
         markDirtyAndAutoSave();
       });
@@ -7482,11 +8791,18 @@ service cloud.firestore {
         markDirtyAndAutoSave();
       });
 
+      const persistClientOnBlur = () => {
+        if ((state.customer?.name || '').trim().length >= 2) {
+          saveCustomerToDirectory(state.customer).catch(() => {});
+        }
+      };
+
       document.getElementById('customerName').addEventListener('input', (e) => {
         state.customer.name = e.target.value;
         syncPrintMirrors();
         markDirtyAndAutoSave();
       });
+      document.getElementById('customerName').addEventListener('blur', persistClientOnBlur);
 
       document.getElementById('customerAddress').addEventListener('input', (e) => {
         state.customer.address = e.target.value;
@@ -7494,19 +8810,23 @@ service cloud.firestore {
         syncPrintMirrors();
         markDirtyAndAutoSave();
       });
+      document.getElementById('customerAddress').addEventListener('blur', persistClientOnBlur);
 
       document.getElementById('customerGstin').addEventListener('input', (e) => {
         state.customer.gstin = e.target.value.toUpperCase();
         e.target.value = state.customer.gstin;
+        updateCustomerGstinError();
         syncPrintMirrors();
         markDirtyAndAutoSave();
       });
+      document.getElementById('customerGstin').addEventListener('blur', persistClientOnBlur);
 
       document.getElementById('customerContact').addEventListener('input', (e) => {
         state.customer.contact = e.target.value;
         syncPrintMirrors();
         markDirtyAndAutoSave();
       });
+      document.getElementById('customerContact').addEventListener('blur', persistClientOnBlur);
 
       document.getElementById('savedCustomerSelect').addEventListener('change', (e) => {
         const custId = e.target.value;
@@ -7526,8 +8846,12 @@ service cloud.firestore {
         e.target.value = '';
       });
 
-      // Add Row Buttons
+      // Add Row Buttons (capped to match Firestore rules: 25 items, 15 project rows)
       document.getElementById('btnAddItemRow').addEventListener('click', () => {
+        if (state.items.length >= 25) {
+          showToast('Maximum 25 line items allowed per document.');
+          return;
+        }
         state.items.push({ description: '', image: '', qty: 1, unitPrice: '' });
         renderItemsTable();
         updateTotalsDisplay();
@@ -7536,6 +8860,10 @@ service cloud.firestore {
       });
 
       document.getElementById('btnAddProjectRow').addEventListener('click', () => {
+        if (state.projectRows.length >= 15) {
+          showToast('Maximum 15 project description rows allowed per document.');
+          return;
+        }
         state.projectRows.push({ description: '' });
         renderProjectTable();
         markDirtyAndAutoSave();
@@ -7555,7 +8883,20 @@ service cloud.firestore {
       });
 
       document.getElementById('gstCustomRate').addEventListener('input', (e) => {
-        state.customGstRate = e.target.value;
+        let val = parseFloat(e.target.value);
+        if (!Number.isFinite(val)) {
+          state.customGstRate = 0;
+        } else if (val < 0) {
+          val = 0;
+          e.target.value = '0';
+          state.customGstRate = 0;
+        } else if (val > 100) {
+          val = 100;
+          e.target.value = '100';
+          state.customGstRate = 100;
+        } else {
+          state.customGstRate = val;
+        }
         updateTotalsDisplay();
       });
 
@@ -7578,11 +8919,19 @@ service cloud.firestore {
       });
 
       // Company Settings Drawer Save & Reset
+      document.getElementById('cfgGstin').addEventListener('input', updateCompanyGstinFieldError);
+
       document.getElementById('btnSaveCompany').addEventListener('click', async () => {
+        if (!updateCompanyGstinFieldError()) {
+          showToast('Please enter a valid 15-character GSTIN or leave it blank.');
+          document.getElementById('cfgGstin').focus();
+          return;
+        }
+        const rawGstin = document.getElementById('cfgGstin').value.trim().toUpperCase();
         const updated = {
           companyName: document.getElementById('cfgCompanyName').value.trim() || COMPANY_CONFIG.companyName,
           address: document.getElementById('cfgAddress').value.trim() || COMPANY_CONFIG.address,
-          gstin: document.getElementById('cfgGstin').value.trim() || COMPANY_CONFIG.gstin,
+          gstin: rawGstin,
           phone: document.getElementById('cfgPhone').value.trim(),
           email: document.getElementById('cfgEmail').value.trim(),
           bank: {
@@ -7598,6 +8947,7 @@ service cloud.firestore {
           await saveCompanySettingsToCloud(updated);
         }
         renderCompanyHeaderAndFooter();
+        updateCompanyGstinWarning();
         closeAllDrawers();
         showToast('Company details saved and synced.');
       });
@@ -7616,6 +8966,7 @@ service cloud.firestore {
         }
         renderCompanyHeaderAndFooter();
         populateCompanyDrawer();
+        updateCompanyGstinWarning();
         showToast('Restored default COMPANY_CONFIG values.');
       });
 
@@ -7638,7 +8989,11 @@ service cloud.firestore {
         btn.addEventListener('click', closeAllDrawers);
       });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeAllDrawers();
+        if (e.key === 'Escape') {
+          closeAllDrawers();
+          closeAppConfirm(false);
+          closeGstinModal();
+        }
       });
     }
 

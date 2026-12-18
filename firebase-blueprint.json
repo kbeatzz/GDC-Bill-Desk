@@ -107,6 +107,10 @@
           "type": "number",
           "description": "Total GST amount in INR"
         },
+        "roundOff": {
+          "type": "number",
+          "description": "Round-off adjustment in INR"
+        },
         "grandTotal": {
           "type": "number",
           "description": "Final total in INR"
@@ -144,6 +148,7 @@
         "terms",
         "subtotal",
         "taxTotal",
+        "roundOff",
         "grandTotal",
         "createdAt",
         "updatedAt"

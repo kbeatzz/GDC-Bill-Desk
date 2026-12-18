@@ -19,7 +19,7 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function incoming() {
@@ -51,27 +51,73 @@ service cloud.firestore {
         && b.gpay is string && b.gpay.size() <= 64;
     }
 
+    function isValidItem(it) {
+      return it is map
+        && it.keys().hasAll(['description', 'image', 'qty', 'unitPrice'])
+        && it.keys().hasOnly(['description', 'image', 'qty', 'unitPrice'])
+        && it.description is string && it.description.size() <= 2000
+        && it.image is string && it.image.size() <= 250000
+        && (it.qty is number || (it.qty is string && it.qty.size() <= 24))
+        && (it.unitPrice is number || (it.unitPrice is string && it.unitPrice.size() <= 24));
+    }
+
     function isValidItemsList(items) {
       return items is list
         && items.size() >= 1
-        && items.size() <= 100
-        && items[0] is map
-        && items[0].keys().hasAll(['description', 'image', 'qty', 'unitPrice'])
-        && items[0].keys().hasOnly(['description', 'image', 'qty', 'unitPrice'])
-        && items[0].description is string && items[0].description.size() <= 2000
-        && items[0].image is string && items[0].image.size() <= 250000
-        && (items[0].qty is number || (items[0].qty is string && items[0].qty.size() <= 24))
-        && (items[0].unitPrice is number || (items[0].unitPrice is string && items[0].unitPrice.size() <= 24));
+        && items.size() <= 25
+        && isValidItem(items[0])
+        && (items.size() <= 1 || isValidItem(items[1]))
+        && (items.size() <= 2 || isValidItem(items[2]))
+        && (items.size() <= 3 || isValidItem(items[3]))
+        && (items.size() <= 4 || isValidItem(items[4]))
+        && (items.size() <= 5 || isValidItem(items[5]))
+        && (items.size() <= 6 || isValidItem(items[6]))
+        && (items.size() <= 7 || isValidItem(items[7]))
+        && (items.size() <= 8 || isValidItem(items[8]))
+        && (items.size() <= 9 || isValidItem(items[9]))
+        && (items.size() <= 10 || isValidItem(items[10]))
+        && (items.size() <= 11 || isValidItem(items[11]))
+        && (items.size() <= 12 || isValidItem(items[12]))
+        && (items.size() <= 13 || isValidItem(items[13]))
+        && (items.size() <= 14 || isValidItem(items[14]))
+        && (items.size() <= 15 || isValidItem(items[15]))
+        && (items.size() <= 16 || isValidItem(items[16]))
+        && (items.size() <= 17 || isValidItem(items[17]))
+        && (items.size() <= 18 || isValidItem(items[18]))
+        && (items.size() <= 19 || isValidItem(items[19]))
+        && (items.size() <= 20 || isValidItem(items[20]))
+        && (items.size() <= 21 || isValidItem(items[21]))
+        && (items.size() <= 22 || isValidItem(items[22]))
+        && (items.size() <= 23 || isValidItem(items[23]))
+        && (items.size() <= 24 || isValidItem(items[24]));
+    }
+
+    function isValidProjectRow(row) {
+      return row is map
+        && row.keys().hasAll(['description'])
+        && row.keys().hasOnly(['description'])
+        && row.description is string && row.description.size() <= 2000;
     }
 
     function isValidProjectRowsList(rows) {
       return rows is list
         && rows.size() >= 1
-        && rows.size() <= 50
-        && rows[0] is map
-        && rows[0].keys().hasAll(['description'])
-        && rows[0].keys().hasOnly(['description'])
-        && rows[0].description is string && rows[0].description.size() <= 2000;
+        && rows.size() <= 15
+        && isValidProjectRow(rows[0])
+        && (rows.size() <= 1 || isValidProjectRow(rows[1]))
+        && (rows.size() <= 2 || isValidProjectRow(rows[2]))
+        && (rows.size() <= 3 || isValidProjectRow(rows[3]))
+        && (rows.size() <= 4 || isValidProjectRow(rows[4]))
+        && (rows.size() <= 5 || isValidProjectRow(rows[5]))
+        && (rows.size() <= 6 || isValidProjectRow(rows[6]))
+        && (rows.size() <= 7 || isValidProjectRow(rows[7]))
+        && (rows.size() <= 8 || isValidProjectRow(rows[8]))
+        && (rows.size() <= 9 || isValidProjectRow(rows[9]))
+        && (rows.size() <= 10 || isValidProjectRow(rows[10]))
+        && (rows.size() <= 11 || isValidProjectRow(rows[11]))
+        && (rows.size() <= 12 || isValidProjectRow(rows[12]))
+        && (rows.size() <= 13 || isValidProjectRow(rows[13]))
+        && (rows.size() <= 14 || isValidProjectRow(rows[14]));
     }
 
     // =========================================================================
@@ -83,7 +129,7 @@ service cloud.firestore {
           'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
           'sourceQuotationId', 'sourceQuotationNumber',
           'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
-          'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal',
+          'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal',
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
@@ -91,7 +137,7 @@ service cloud.firestore {
           'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
           'sourceQuotationId', 'sourceQuotationNumber',
           'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
-          'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal',
+          'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal',
           'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id == docId
@@ -115,6 +161,7 @@ service cloud.firestore {
         && data.terms is string && data.terms.size() <= 4000
         && data.subtotal is number && data.subtotal >= 0
         && data.taxTotal is number && data.taxTotal >= 0
+        && data.roundOff is number && data.roundOff >= -1 && data.roundOff <= 1
         && data.grandTotal is number && data.grandTotal >= 0
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -164,7 +211,7 @@ service cloud.firestore {
 
       match /documents/{docId} {
         allow get: if isOwner(userId) && isValidId(docId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId);
 
         allow create: if isOwner(userId)
           && isValidId(docId)
@@ -184,7 +231,7 @@ service cloud.firestore {
             'approvalStatus', 'paymentStatus', 'convertedInvoiceId', 'convertedInvoiceNumber',
             'sourceQuotationId', 'sourceQuotationNumber',
             'customer', 'projectRows', 'items', 'gstRateMode', 'customGstRate',
-            'taxType', 'terms', 'subtotal', 'taxTotal', 'grandTotal', 'updatedAt'
+            'taxType', 'terms', 'subtotal', 'taxTotal', 'roundOff', 'grandTotal', 'updatedAt'
           ]);
 
         allow delete: if isOwner(userId) && isValidId(docId);
@@ -192,7 +239,7 @@ service cloud.firestore {
 
       match /customers/{customerId} {
         allow get: if isOwner(userId) && isValidId(customerId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId);
 
         allow create: if isOwner(userId)
           && isValidId(customerId)

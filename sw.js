@@ -1,16 +1,16 @@
-const CACHE_VERSION = 'gdc-bill-desk-v5';
+const CACHE_VERSION = 'gdc-bill-desk-v6';
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/favicon.ico',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/pwa-maskable-512x512.png',
-  '/apple-touch-icon.png',
-  '/assets/aistudio/WhatsApp_Image_2026-12-17_at_7.32.57_PM_117867a8.jpeg',
-  '/assets/aistudio/upscale-this-image__3__ee88737b.png',
-  '/assets/aistudio/stamp__c0660eac.jpeg'
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './favicon.ico',
+  './pwa-192x192.png',
+  './pwa-512x512.png',
+  './pwa-maskable-512x512.png',
+  './apple-touch-icon.png',
+  './assets/aistudio/WhatsApp_Image_2026-12-17_at_7.32.57_PM_117867a8.jpeg',
+  './assets/aistudio/upscale-this-image__3__ee88737b.png',
+  './assets/aistudio/stamp__c0660eac.jpeg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -75,13 +75,13 @@ self.addEventListener('fetch', (event) => {
           if (response && response.ok && response.type === 'basic') {
             const copy = response.clone();
             caches.open(CACHE_VERSION).then((cache) => {
-              cache.put('/index.html', copy);
+              cache.put('./index.html', copy);
             });
           }
           return response;
         })
         .catch(async () => {
-          const cached = (await caches.match('/index.html')) || (await caches.match('/'));
+          const cached = (await caches.match('./index.html')) || (await caches.match('./'));
           return cached || new Response('Offline — please reconnect to load GDC Bill Desk.', {
             status: 503,
             headers: { 'Content-Type': 'text/plain; charset=utf-8' }
@@ -91,7 +91,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets & Google Fonts: network-first for JS/HTML, stale-while-revalidate for media/fonts
+  // Same-origin static assets & Google Fonts: network-first for JS/HTML/CSS, stale-while-revalidate for media/fonts
   const isSameOrigin = url.origin === self.location.origin;
   const isGoogleFont =
     url.origin === 'https://fonts.googleapis.com' ||
