@@ -2182,32 +2182,76 @@
     .kpi-card {
       background: var(--md-surface);
       border: 1px solid var(--md-outline-variant);
-      border-radius: var(--radius-md);
-      padding: 16px 18px;
-      box-shadow: var(--elev-1);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
+      transition: border-color var(--ease-standard), box-shadow var(--ease-standard);
+    }
+
+    .kpi-card:hover {
+      border-color: var(--md-outline);
+      box-shadow: var(--elev-1);
+    }
+
+    .kpi-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .kpi-label {
-      font-size: 11.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
       color: var(--md-ink-muted);
     }
 
+    .kpi-share-text {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--md-on-surface-variant);
+      white-space: nowrap;
+    }
+
     .kpi-value {
-      font-size: 21px;
+      font-size: 24px;
       font-weight: 700;
       color: var(--md-on-surface);
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+
+    .kpi-meter {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #edf1f9;
+      overflow: hidden;
+    }
+
+    .kpi-meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--md-primary);
+      transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .kpi-meter-fill.paid {
+      background: #16a34a;
+    }
+
+    .kpi-meter-fill.unpaid {
+      background: #d97706;
     }
 
     .kpi-meta {
       font-size: 12px;
       color: var(--md-on-surface-variant);
+      line-height: 1.35;
     }
 
     .dash-panel {
@@ -2666,21 +2710,29 @@
     }
 
     .kpi-card.highlight-paid {
-      border-color: #a7f3d0;
-      background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+      border-color: var(--md-outline-variant);
+      background: var(--md-surface);
     }
 
     .kpi-card.highlight-paid .kpi-value {
-      color: #065f46;
+      color: #166534;
+    }
+
+    .kpi-card.highlight-paid .kpi-share-text {
+      color: #166534;
     }
 
     .kpi-card.highlight-unpaid {
-      border-color: #fed7aa;
-      background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%);
+      border-color: var(--md-outline-variant);
+      background: var(--md-surface);
     }
 
     .kpi-card.highlight-unpaid .kpi-value {
-      color: #9a3412;
+      color: #b45309;
+    }
+
+    .kpi-card.highlight-unpaid .kpi-share-text {
+      color: #b45309;
     }
 
     .dash-toolbar-stack {
@@ -2708,10 +2760,46 @@
       flex-wrap: wrap;
     }
 
+    /* Modern 2-column Analytics Bento Grid */
+    .dash-analytics-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .dash-panel-analytics {
+      display: flex;
+      flex-direction: column;
+    }
+
     .dash-breakdown-header {
-      padding: 14px 18px;
+      padding: 16px 20px;
       border-bottom: 1px solid var(--md-outline-variant);
-      background: var(--md-surface-low);
+      background: var(--md-surface);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .dash-breakdown-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--md-on-surface);
+    }
+
+    .dash-breakdown-sub {
+      font-size: 12.5px;
+      color: var(--md-ink-muted);
+      margin-top: 3px;
+    }
+
+    .dash-chart-meta-row {
+      padding: 12px 20px 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -2719,40 +2807,340 @@
       flex-wrap: wrap;
     }
 
-    .dash-breakdown-title {
-      margin: 0;
-      font-size: 14.5px;
-      font-weight: 700;
-      color: var(--md-on-surface);
+    .chart-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
     }
 
-    .dash-breakdown-sub {
-      font-size: 12px;
+    .chart-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chart-legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .chart-legend-swatch.paid {
+      background: #16a34a;
+    }
+
+    .chart-legend-swatch.unpaid {
+      background: #d97706;
+    }
+
+    .chart-view-hint {
+      font-size: 11.5px;
       color: var(--md-ink-muted);
-      margin-top: 2px;
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      padding: 12px 20px 18px;
+      min-height: 256px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dash-bar-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    .chart-grid-line {
+      stroke: #e5ebf4;
+      stroke-width: 1;
+      stroke-dasharray: 3 3;
+    }
+
+    .chart-baseline {
+      stroke: #cbd5e1;
+      stroke-width: 1;
+    }
+
+    .chart-axis-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      fill: #64748b;
+    }
+
+    .chart-x-label {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      fill: #475569;
+    }
+
+    .chart-x-label.is-current {
+      font-weight: 700;
+      fill: #1a56db;
+    }
+
+    .chart-bar-group {
+      cursor: pointer;
+      outline: none;
+    }
+
+    .chart-bar-hit {
+      fill: transparent;
+      transition: fill 140ms ease;
+    }
+
+    .chart-bar-group:hover .chart-bar-hit,
+    .chart-bar-group:focus-visible .chart-bar-hit {
+      fill: rgba(26, 86, 219, 0.05);
+    }
+
+    .chart-bar-group.is-selected .chart-bar-hit {
+      fill: rgba(26, 86, 219, 0.08);
+    }
+
+    .chart-bar-paid {
+      fill: #16a34a;
+      transition: opacity 140ms ease;
+    }
+
+    .chart-bar-unpaid {
+      fill: #d97706;
+      transition: opacity 140ms ease;
+    }
+
+    .chart-bar-group:hover .chart-bar-paid,
+    .chart-bar-group:focus-visible .chart-bar-paid {
+      fill: #15803d;
+    }
+
+    .chart-bar-group:hover .chart-bar-unpaid,
+    .chart-bar-group:focus-visible .chart-bar-unpaid {
+      fill: #b45309;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 12px;
+      left: 0;
+      pointer-events: none;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-width: 176px;
+      box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.35);
+      font-size: 12px;
+      line-height: 1.45;
+      z-index: 12;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 140ms ease, transform 140ms ease;
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .chart-tooltip-title {
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      padding-bottom: 4px;
+    }
+
+    .chart-tooltip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .chart-tooltip-label {
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chart-tooltip-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .chart-empty-state {
+      width: 100%;
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--md-ink-muted);
+      font-size: 13px;
+      border: 1px dashed var(--md-outline-variant);
+      border-radius: var(--radius-md);
+      background: var(--md-surface-low);
+    }
+
+    /* This Month Donut Card */
+    .this-month-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+    }
+
+    .donut-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 0;
+    }
+
+    .donut-svg {
+      width: 196px;
+      height: 196px;
+      display: block;
+    }
+
+    .donut-center-value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      fill: #111827;
+    }
+
+    .donut-center-label {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      fill: #64748b;
+    }
+
+    .month-stat-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--md-outline-variant);
+    }
+
+    .month-stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #eef2f8;
+    }
+
+    .month-stat-row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .month-stat-label {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .month-stat-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--md-on-surface);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .month-stat-sub {
+      font-size: 11.5px;
+      color: var(--md-ink-muted);
+    }
+
+    .month-stat-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--md-on-surface);
+      white-space: nowrap;
+    }
+
+    .month-stat-value.paid {
+      color: #166534;
+    }
+
+    .month-stat-value.unpaid {
+      color: #b45309;
+    }
+
+    .month-stat-value.delta-up {
+      color: #166534;
+    }
+
+    .month-stat-value.delta-down {
+      color: #b91c1c;
+    }
+
+    .month-footer-action {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 6px;
+    }
+
+    .breakdown-divider {
+      border-top: 1px solid var(--md-outline-variant);
+    }
+
+    .breakdown-table-toggle-bar {
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--md-surface-low);
+      border-top: 1px solid var(--md-outline-variant);
+      border-bottom: 1px solid var(--md-outline-variant);
+    }
+
+    .breakdown-table-heading {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--md-on-surface-variant);
+      letter-spacing: 0.01em;
     }
 
     .breakdown-table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 580px;
+      min-width: 560px;
     }
 
     .breakdown-table th {
       text-align: left;
       font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-weight: 600;
       color: var(--md-ink-muted);
-      padding: 10px 16px;
+      padding: 9px 18px;
       border-bottom: 1px solid var(--md-outline-variant);
       background: #ffffff;
     }
 
     .breakdown-table td {
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--md-outline-variant);
+      padding: 10px 18px;
+      border-bottom: 1px solid #eef2f8;
       font-size: 13px;
     }
 
@@ -2769,7 +3157,7 @@
       background: transparent;
       padding: 0;
       color: var(--md-primary);
-      font-weight: 700;
+      font-weight: 600;
       text-align: left;
     }
 
@@ -2777,10 +3165,56 @@
       text-decoration: underline;
     }
 
+    .mini-ratio-bar {
+      width: 96px;
+      height: 5px;
+      border-radius: 999px;
+      background: #edf1f9;
+      overflow: hidden;
+      display: inline-flex;
+      vertical-align: middle;
+    }
+
+    .mini-ratio-paid {
+      background: #16a34a;
+      height: 100%;
+    }
+
+    .mini-ratio-unpaid {
+      background: #d97706;
+      height: 100%;
+    }
+
     .excel-export-group {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+    }
+
+    @media (max-width: 1040px) {
+      .dash-analytics-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .chart-canvas-wrap {
+        padding: 10px 12px 14px;
+        min-height: 210px;
+      }
+      .dash-breakdown-header {
+        padding: 14px 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .kpi-meter-fill,
+      .chart-tooltip,
+      .chart-bar-hit,
+      .chart-bar-paid,
+      .chart-bar-unpaid {
+        transition: none !important;
+      }
     }
 
     @media (max-width: 768px) {
@@ -3010,41 +3444,136 @@
 
     <div class="kpi-grid">
       <div class="kpi-card highlight-paid">
-        <div class="kpi-label">Revenue Made (Paid)</div>
+        <div class="kpi-top-row">
+          <div class="kpi-label">Revenue Made (Paid)</div>
+          <span class="kpi-share-text tabular" id="kpiPaidRateText">0% collected</span>
+        </div>
         <div class="kpi-value tabular" id="kpiPaidAmount">&#8377;0.00</div>
+        <div class="kpi-meter" aria-hidden="true">
+          <div class="kpi-meter-fill paid" id="kpiPaidProgressBar" style="width: 0%;"></div>
+        </div>
         <div class="kpi-meta" id="kpiPaidCount">0 paid invoices</div>
       </div>
+
       <div class="kpi-card highlight-unpaid">
-        <div class="kpi-label">Unpaid Pending</div>
+        <div class="kpi-top-row">
+          <div class="kpi-label">Unpaid Pending</div>
+          <span class="kpi-share-text tabular" id="kpiUnpaidRateText">0% pending</span>
+        </div>
         <div class="kpi-value tabular" id="kpiUnpaidAmount">&#8377;0.00</div>
+        <div class="kpi-meter" aria-hidden="true">
+          <div class="kpi-meter-fill unpaid" id="kpiUnpaidProgressBar" style="width: 0%;"></div>
+        </div>
         <div class="kpi-meta" id="kpiUnpaidCount">0 unpaid invoices</div>
       </div>
+
       <div class="kpi-card">
-        <div class="kpi-label">Total Billed (Invoices)</div>
+        <div class="kpi-top-row">
+          <div class="kpi-label">Total Billed (Invoices)</div>
+          <span class="kpi-share-text tabular" id="kpiInvoiceShareText">Active</span>
+        </div>
         <div class="kpi-value tabular" id="kpiInvoiceAmount">&#8377;0.00</div>
+        <div class="kpi-meter" aria-hidden="true">
+          <div class="kpi-meter-fill" id="kpiInvoiceProgressBar" style="width: 0%;"></div>
+        </div>
         <div class="kpi-meta" id="kpiInvoiceCount">0 invoices in view</div>
       </div>
+
       <div class="kpi-card">
-        <div class="kpi-label">Quotations</div>
+        <div class="kpi-top-row">
+          <div class="kpi-label">Quotations</div>
+          <span class="kpi-share-text tabular" id="kpiQuotationShareText">Pipeline</span>
+        </div>
         <div class="kpi-value tabular" id="kpiQuotationAmount">&#8377;0.00</div>
+        <div class="kpi-meter" aria-hidden="true">
+          <div class="kpi-meter-fill" id="kpiQuotationProgressBar" style="width: 0%; background: #64748b;"></div>
+        </div>
         <div class="kpi-meta" id="kpiQuotationCount">0 quotations in view</div>
       </div>
     </div>
 
-    <!-- Day / Month / Year Earnings Breakdown -->
-    <div class="dash-panel" id="dashBreakdownPanel">
-      <div class="dash-breakdown-header">
-        <div>
-          <h2 class="dash-breakdown-title">Earnings Breakdown &mdash; How Much You Made</h2>
-          <div class="dash-breakdown-sub" id="dashBreakdownSub">Paid vs. billed GST invoices grouped by day, month, or year. Click any period to filter bills below.</div>
+    <!-- Modern 2-Column Analytics: Revenue Chart + This Month Donut -->
+    <div class="dash-analytics-grid" id="dashAnalyticsGrid">
+      <div class="dash-panel dash-panel-analytics" id="dashBreakdownPanel">
+        <div class="dash-breakdown-header">
+          <div>
+            <h2 class="dash-breakdown-title">Revenue &amp; Unpaid Trend</h2>
+            <div class="dash-breakdown-sub" id="dashBreakdownSub">Monthly comparison of paid earnings vs. unpaid pending invoices. Click any bar to filter bills below.</div>
+          </div>
+          <div class="dash-filter-group" role="tablist" aria-label="Revenue Chart Period">
+            <button type="button" class="dash-filter-btn" data-breakdown-tab="day">By Day</button>
+            <button type="button" class="dash-filter-btn active" data-breakdown-tab="month">By Month</button>
+            <button type="button" class="dash-filter-btn" data-breakdown-tab="year">By Year</button>
+          </div>
         </div>
-        <div class="dash-filter-group" role="tablist" aria-label="Earnings Breakdown Period">
-          <button type="button" class="dash-filter-btn active" data-breakdown-tab="day">By Day</button>
-          <button type="button" class="dash-filter-btn" data-breakdown-tab="month">By Month</button>
-          <button type="button" class="dash-filter-btn" data-breakdown-tab="year">By Year</button>
+
+        <div class="dash-chart-meta-row">
+          <div class="chart-legend" aria-label="Chart Legend">
+            <span class="chart-legend-item"><span class="chart-legend-swatch paid" aria-hidden="true"></span>Made (Paid)</span>
+            <span class="chart-legend-item"><span class="chart-legend-swatch unpaid" aria-hidden="true"></span>Unpaid Pending</span>
+          </div>
+          <span class="chart-view-hint" id="dashChartHint">Hover a bar for exact totals</span>
+        </div>
+
+        <div class="chart-canvas-wrap" id="dashRevenueChartWrap">
+          <div id="dashRevenueChartSvgHost" style="width: 100%;"></div>
+          <div id="dashChartTooltip" class="chart-tooltip" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="breakdown-table-toggle-bar">
+          <span class="breakdown-table-heading" id="dashBreakdownTableTitle">Period Totals</span>
+          <span class="chart-view-hint" id="dashBreakdownRowCount">0 periods</span>
+        </div>
+        <div id="dashBreakdownContainer" class="dash-table-wrap"></div>
+      </div>
+
+      <div class="dash-panel dash-panel-analytics" id="dashThisMonthPanel">
+        <div class="dash-breakdown-header">
+          <div>
+            <h2 class="dash-breakdown-title">This Month</h2>
+            <div class="dash-breakdown-sub" id="dashThisMonthLabel">Paid vs. unpaid invoices</div>
+          </div>
+        </div>
+        <div class="this-month-body">
+          <div class="donut-wrap" id="dashDonutChartWrap"></div>
+
+          <div class="month-stat-list">
+            <div class="month-stat-row">
+              <div class="month-stat-label">
+                <span class="month-stat-name"><span class="chart-legend-swatch paid" aria-hidden="true"></span>Made (Paid)</span>
+                <span class="month-stat-sub" id="tmPaidMeta">0 invoices</span>
+              </div>
+              <span class="month-stat-value paid tabular" id="tmPaidVal">&#8377;0.00</span>
+            </div>
+            <div class="month-stat-row">
+              <div class="month-stat-label">
+                <span class="month-stat-name"><span class="chart-legend-swatch unpaid" aria-hidden="true"></span>Unpaid Pending</span>
+                <span class="month-stat-sub" id="tmUnpaidMeta">0 invoices</span>
+              </div>
+              <span class="month-stat-value unpaid tabular" id="tmUnpaidVal">&#8377;0.00</span>
+            </div>
+            <div class="month-stat-row">
+              <div class="month-stat-label">
+                <span class="month-stat-name">Total Billed</span>
+                <span class="month-stat-sub" id="tmBilledMeta">0 active invoices</span>
+              </div>
+              <span class="month-stat-value tabular" id="tmBilledVal">&#8377;0.00</span>
+            </div>
+            <div class="month-stat-row">
+              <div class="month-stat-label">
+                <span class="month-stat-name">vs. Last Month</span>
+                <span class="month-stat-sub" id="tmDeltaMeta">Paid comparison</span>
+              </div>
+              <span class="month-stat-value tabular" id="tmDeltaVal">&mdash;</span>
+            </div>
+          </div>
+
+          <div class="month-footer-action">
+            <span class="chart-view-hint" id="tmCollectionRateText">0% collected</span>
+            <button type="button" id="btnFilterThisMonth" class="btn btn-tonal btn-sm">View This Month</button>
+          </div>
         </div>
       </div>
-      <div id="dashBreakdownContainer" class="dash-table-wrap"></div>
     </div>
 
     <!-- Overall Bills & Filters -->
@@ -4329,7 +4858,7 @@ service cloud.firestore {
     let dashFilterDay = '';
     let dashFilterMonth = '';
     let dashFilterYear = '';
-    let breakdownTab = 'day'; // 'day' | 'month' | 'year'
+    let breakdownTab = 'month'; // 'day' | 'month' | 'year'
     let pendingDeleteDocId = null;
 
     let cloudDocuments = [];
@@ -8279,20 +8808,371 @@ service cloud.firestore {
       return Array.from(map.values()).sort((a, b) => b.key.localeCompare(a.key));
     }
 
-    function renderBreakdownPanel(periodDocs) {
+    function formatINRCompact(amount) {
+      const val = Number(amount) || 0;
+      const abs = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      if (abs === 0) return '₹0';
+      if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(abs >= 100000000 ? 0 : 1).replace(/\.0$/, '')}Cr`;
+      if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(abs >= 1000000 ? 0 : 1).replace(/\.0$/, '')}L`;
+      if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(abs >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
+      return `${sign}₹${Math.round(abs)}`;
+    }
+
+    function getMonthKeyOffset(baseYm, offsetMonths) {
+      const m = String(baseYm || getTodayISO().slice(0, 7)).match(/^(\d{4})-(\d{2})/);
+      const y = m ? parseInt(m[1], 10) : new Date().getFullYear();
+      const mo = m ? parseInt(m[2], 10) : (new Date().getMonth() + 1);
+      const dt = new Date(y, (mo - 1) + offsetMonths, 1);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function getMonthLabel(ym, shortStyle = false) {
+      const m = String(ym || '').match(/^(\d{4})-(\d{2})/);
+      if (!m) return String(ym || '');
+      const full = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const short = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const idx = Math.max(0, Math.min(11, (parseInt(m[2], 10) || 1) - 1));
+      return shortStyle ? short[idx] : `${full[idx]} ${m[1]}`;
+    }
+
+    function buildChartSeries(allDocs, mode) {
+      const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const rawRows = computeRevenueBreakdown(allDocs, mode);
+      const byKey = new Map(rawRows.map((r) => [r.key, r]));
+      const todayIso = getTodayISO();
+      const currentMonthKey = todayIso.slice(0, 7);
+      const currentYearKey = todayIso.slice(0, 4);
+
+      if (mode === 'month') {
+        // Show 12 months ending at the latest relevant month (active selected month if chosen, else current month)
+        const anchorYm = (dashPeriodMode === 'month' && dashFilterMonth) ? dashFilterMonth : currentMonthKey;
+        const series = [];
+        for (let i = 11; i >= 0; i--) {
+          const key = getMonthKeyOffset(anchorYm, -i);
+          const existing = byKey.get(key);
+          const [y, mo] = key.split('-');
+          const mShort = monthsShort[(parseInt(mo, 10) || 1) - 1] || mo;
+          series.push({
+            key,
+            axisLabel: mShort,
+            label: `${mShort} ${y}`,
+            count: existing ? existing.count : 0,
+            billed: existing ? existing.billed : 0,
+            paid: existing ? existing.paid : 0,
+            unpaid: existing ? existing.unpaid : 0,
+            isCurrent: key === currentMonthKey,
+            isSelected: dashPeriodMode === 'month' && dashFilterMonth === key
+          });
+        }
+        return series;
+      }
+
+      if (mode === 'day') {
+        // Show last 14 days ending at selected day (or today)
+        const anchorIso = (dashPeriodMode === 'day' && dashFilterDay) ? dashFilterDay : todayIso;
+        const parsed = anchorIso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        const baseDate = parsed
+          ? new Date(parseInt(parsed[1], 10), parseInt(parsed[2], 10) - 1, parseInt(parsed[3], 10))
+          : new Date();
+        const series = [];
+        for (let i = 13; i >= 0; i--) {
+          const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() - i);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const existing = byKey.get(key);
+          series.push({
+            key,
+            axisLabel: `${d.getDate()} ${monthsShort[d.getMonth()]}`,
+            label: formatDisplayDate(key),
+            count: existing ? existing.count : 0,
+            billed: existing ? existing.billed : 0,
+            paid: existing ? existing.paid : 0,
+            unpaid: existing ? existing.unpaid : 0,
+            isCurrent: key === todayIso,
+            isSelected: dashPeriodMode === 'day' && dashFilterDay === key
+          });
+        }
+        return series;
+      }
+
+      // Year mode: show at least 3 years ending at current/max year
+      const curY = parseInt(currentYearKey, 10) || new Date().getFullYear();
+      const yearsSet = new Set([curY - 2, curY - 1, curY]);
+      rawRows.forEach((r) => {
+        const yNum = parseInt(r.key, 10);
+        if (Number.isFinite(yNum)) yearsSet.add(yNum);
+      });
+      const years = Array.from(yearsSet).sort((a, b) => a - b);
+      return years.map((yNum) => {
+        const key = String(yNum);
+        const existing = byKey.get(key);
+        return {
+          key,
+          axisLabel: key,
+          label: key,
+          count: existing ? existing.count : 0,
+          billed: existing ? existing.billed : 0,
+          paid: existing ? existing.paid : 0,
+          unpaid: existing ? existing.unpaid : 0,
+          isCurrent: key === currentYearKey,
+          isSelected: dashPeriodMode === 'year' && dashFilterYear === key
+        };
+      });
+    }
+
+    function applyPeriodFilterFromChart(mode, key) {
+      dashVisibleLimit = DASH_PAGE_SIZE;
+      if (mode === 'day') {
+        dashPeriodMode = 'day';
+        dashFilterDay = key;
+      } else if (mode === 'month') {
+        dashPeriodMode = 'month';
+        dashFilterMonth = key;
+      } else {
+        dashPeriodMode = 'year';
+        dashFilterYear = key;
+      }
+      renderDashboard();
+    }
+
+    function renderRevenueChart(allDocs) {
+      const host = document.getElementById('dashRevenueChartSvgHost');
+      const tooltip = document.getElementById('dashChartTooltip');
+      const wrap = document.getElementById('dashRevenueChartWrap');
+      if (!host) return;
+      if (tooltip) tooltip.classList.remove('visible');
+
+      const series = buildChartSeries(allDocs, breakdownTab);
+      const hasAnyData = series.some((s) => s.billed > 0);
+      const maxVal = Math.max(...series.map((s) => s.billed), 0);
+
+      if (!hasAnyData) {
+        host.innerHTML = `<div class="chart-empty-state">No active invoices yet for this ${breakdownTab === 'day' ? '14-day' : breakdownTab === 'month' ? '12-month' : 'yearly'} window. Create or approve an invoice to see your paid vs. unpaid chart.</div>`;
+        return;
+      }
+
+      const W = 720;
+      const H = 236;
+      const padL = 56;
+      const padR = 16;
+      const padT = 18;
+      const padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      // Compute clean Y-axis ceiling (4 intervals)
+      const roughStep = maxVal / 4;
+      const pow10 = Math.pow(10, Math.floor(Math.log10(Math.max(roughStep, 1))));
+      const frac = roughStep / pow10;
+      const niceFrac = frac <= 1 ? 1 : (frac <= 2 ? 2 : (frac <= 2.5 ? 2.5 : (frac <= 5 ? 5 : 10)));
+      const tickStep = niceFrac * pow10;
+      const yMax = Math.max(tickStep * 4, maxVal);
+
+      const gridLines = [];
+      for (let i = 0; i <= 4; i++) {
+        const val = tickStep * i;
+        const yPos = padT + plotH - (val / yMax) * plotH;
+        const cls = i === 0 ? 'chart-baseline' : 'chart-grid-line';
+        gridLines.push(`<line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" class="${cls}" />`);
+        gridLines.push(`<text x="${padL - 8}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" class="chart-axis-label">${escapeHtml(formatINRCompact(val))}</text>`);
+      }
+
+      const slotW = plotW / Math.max(series.length, 1);
+      const barW = Math.min(44, Math.max(14, slotW * 0.56));
+      const baseY = padT + plotH;
+
+      const barsHtml = series.map((item, idx) => {
+        const cx = padL + slotW * idx + slotW / 2;
+        const x = cx - barW / 2;
+        const paidH = item.paid > 0 ? Math.max(2, (item.paid / yMax) * plotH) : 0;
+        const unpaidH = item.unpaid > 0 ? Math.max(2, (item.unpaid / yMax) * plotH) : 0;
+        const paidY = baseY - paidH;
+        const unpaidY = paidY - unpaidH;
+        const showLabel = (breakdownTab === 'day') ? (idx % 2 === 1 || idx === series.length - 1 || item.isSelected) : true;
+        const labelCls = `chart-x-label${item.isCurrent || item.isSelected ? ' is-current' : ''}`;
+        const ariaText = `${item.label}: Paid ${formatINR(item.paid)}, Unpaid ${formatINR(item.unpaid)}, Total ${formatINR(item.billed)}`;
+
+        let rects = '';
+        if (paidH > 0) {
+          rects += `<rect x="${x.toFixed(1)}" y="${paidY.toFixed(1)}" width="${barW.toFixed(1)}" height="${paidH.toFixed(1)}" rx="${unpaidH > 0 ? 0 : 4}" class="chart-bar-paid" />`;
+        }
+        if (unpaidH > 0) {
+          rects += `<rect x="${x.toFixed(1)}" y="${unpaidY.toFixed(1)}" width="${barW.toFixed(1)}" height="${unpaidH.toFixed(1)}" rx="4" class="chart-bar-unpaid" />`;
+        }
+        // Zero bar subtle tick marker so the user sees the active timeline slot
+        if (paidH === 0 && unpaidH === 0) {
+          rects += `<rect x="${x.toFixed(1)}" y="${(baseY - 2).toFixed(1)}" width="${barW.toFixed(1)}" height="2" rx="1" fill="#e2e8f0" />`;
+        }
+
+        return `
+          <g class="chart-bar-group${item.isSelected ? ' is-selected' : ''}" role="button" tabindex="0" data-idx="${idx}" aria-label="${escapeHtml(ariaText)}">
+            <rect x="${(padL + slotW * idx).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + 26}" rx="6" class="chart-bar-hit" />
+            ${rects}
+            ${showLabel ? `<text x="${cx.toFixed(1)}" y="${(baseY + 20).toFixed(1)}" text-anchor="middle" class="${labelCls}">${escapeHtml(item.axisLabel)}</text>` : ''}
+          </g>
+        `;
+      }).join('');
+
+      host.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="dash-bar-svg" role="img" aria-label="Paid vs unpaid invoice revenue chart">
+          ${gridLines.join('')}
+          ${barsHtml}
+        </svg>
+      `;
+
+      const groups = host.querySelectorAll('.chart-bar-group');
+      const showTip = (idx, el) => {
+        if (!tooltip || !wrap) return;
+        const item = series[idx];
+        if (!item) return;
+        tooltip.innerHTML = `
+          <div class="chart-tooltip-title">${escapeHtml(item.label)} &middot; ${item.count} invoice${item.count === 1 ? '' : 's'}</div>
+          <div class="chart-tooltip-row"><span class="chart-tooltip-label"><span class="chart-tooltip-dot" style="background:#22c55e;"></span>Made (Paid)</span><span class="tabular" style="font-weight:700;">${formatINR(item.paid)}</span></div>
+          <div class="chart-tooltip-row"><span class="chart-tooltip-label"><span class="chart-tooltip-dot" style="background:#f59e0b;"></span>Unpaid</span><span class="tabular" style="font-weight:700;">${formatINR(item.unpaid)}</span></div>
+          <div class="chart-tooltip-row" style="margin-top:4px; padding-top:4px; border-top:1px solid rgba(255,255,255,0.12);"><span class="chart-tooltip-label">Total Billed</span><span class="tabular" style="font-weight:700;">${formatINR(item.billed)}</span></div>
+        `;
+        tooltip.classList.add('visible');
+
+        const wrapRect = wrap.getBoundingClientRect();
+        const barRect = el.getBoundingClientRect();
+        const tipW = tooltip.offsetWidth || 184;
+        let leftPx = (barRect.left - wrapRect.left) + (barRect.width / 2) - (tipW / 2);
+        leftPx = Math.max(12, Math.min(wrapRect.width - tipW - 12, leftPx));
+        tooltip.style.left = `${Math.round(leftPx)}px`;
+        tooltip.style.top = '8px';
+      };
+
+      const hideTip = () => {
+        if (tooltip) tooltip.classList.remove('visible');
+      };
+
+      groups.forEach((g) => {
+        const idx = parseInt(g.getAttribute('data-idx'), 10);
+        const item = series[idx];
+        g.addEventListener('mouseenter', () => showTip(idx, g));
+        g.addEventListener('mouseleave', hideTip);
+        g.addEventListener('focus', () => showTip(idx, g));
+        g.addEventListener('blur', hideTip);
+        g.addEventListener('click', () => applyPeriodFilterFromChart(breakdownTab, item.key));
+        g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            applyPeriodFilterFromChart(breakdownTab, item.key);
+          }
+        });
+      });
+    }
+
+    function renderThisMonthPanel(allDocs) {
+      const todayIso = getTodayISO();
+      const curYm = todayIso.slice(0, 7);
+      const prevYm = getMonthKeyOffset(curYm, -1);
+      const activeInvoices = (allDocs || []).filter((d) => d.docType === 'invoice' && d.approvalStatus !== 'cancelled');
+
+      const curMonthInvs = activeInvoices.filter((d) => String(d.docDate || '').startsWith(curYm));
+      const prevMonthInvs = activeInvoices.filter((d) => String(d.docDate || '').startsWith(prevYm));
+
+      const paidInvs = curMonthInvs.filter((d) => d.paymentStatus === 'paid');
+      const unpaidInvs = curMonthInvs.filter((d) => d.paymentStatus !== 'paid');
+
+      const paidSum = paidInvs.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
+      const unpaidSum = unpaidInvs.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
+      const billedSum = paidSum + unpaidSum;
+      const prevPaidSum = prevMonthInvs
+        .filter((d) => d.paymentStatus === 'paid')
+        .reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
+
+      const collectedPct = billedSum > 0 ? Math.round((paidSum / billedSum) * 100) : 0;
+
+      const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+
+      setText('dashThisMonthLabel', `${getMonthLabel(curYm)} · How much you made`);
+      setText('tmPaidVal', formatINR(paidSum));
+      setText('tmPaidMeta', `${paidInvs.length} paid invoice${paidInvs.length === 1 ? '' : 's'}`);
+      setText('tmUnpaidVal', formatINR(unpaidSum));
+      setText('tmUnpaidMeta', `${unpaidInvs.length} unpaid invoice${unpaidInvs.length === 1 ? '' : 's'}`);
+      setText('tmBilledVal', formatINR(billedSum));
+      setText('tmBilledMeta', `${curMonthInvs.length} active invoice${curMonthInvs.length === 1 ? '' : 's'}`);
+      setText('tmCollectionRateText', billedSum > 0 ? `${collectedPct}% collected this month` : 'No invoices yet this month');
+
+      const deltaValEl = document.getElementById('tmDeltaVal');
+      const deltaMetaEl = document.getElementById('tmDeltaMeta');
+      if (deltaValEl && deltaMetaEl) {
+        deltaValEl.classList.remove('delta-up', 'delta-down');
+        const diff = paidSum - prevPaidSum;
+        if (prevPaidSum === 0 && paidSum === 0) {
+          deltaValEl.textContent = '—';
+          deltaMetaEl.textContent = `vs. ${getMonthLabel(prevYm, true)} (₹0)`;
+        } else if (diff >= 0) {
+          deltaValEl.textContent = `+${formatINR(diff)}`;
+          deltaValEl.classList.add('delta-up');
+          deltaMetaEl.textContent = `vs. ${formatINR(prevPaidSum)} in ${getMonthLabel(prevYm, true)}`;
+        } else {
+          deltaValEl.textContent = formatINR(diff);
+          deltaValEl.classList.add('delta-down');
+          deltaMetaEl.textContent = `vs. ${formatINR(prevPaidSum)} in ${getMonthLabel(prevYm, true)}`;
+        }
+      }
+
+      const donutHost = document.getElementById('dashDonutChartWrap');
+      if (!donutHost) return;
+
+      const r = 74;
+      const cx = 98;
+      const cy = 98;
+      const circ = 2 * Math.PI * r;
+      const paidFrac = billedSum > 0 ? (paidSum / billedSum) : 0;
+      const unpaidFrac = billedSum > 0 ? (unpaidSum / billedSum) : 0;
+      const paidLen = paidFrac * circ;
+      const unpaidLen = unpaidFrac * circ;
+
+      donutHost.innerHTML = `
+        <svg viewBox="0 0 196 196" class="donut-svg" role="img" aria-label="This month paid ${formatINR(paidSum)} versus unpaid ${formatINR(unpaidSum)}">
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#edf1f9" stroke-width="18" />
+          ${paidLen > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="${paidLen.toFixed(2)} ${(circ - paidLen).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="butt" />` : ''}
+          ${unpaidLen > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#d97706" stroke-width="18" stroke-dasharray="${unpaidLen.toFixed(2)} ${(circ - unpaidLen).toFixed(2)}" stroke-dashoffset="${(-paidLen).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="butt" />` : ''}
+          <text x="${cx}" y="${cy - 4}" text-anchor="middle" class="donut-center-value">${escapeHtml(formatINRCompact(paidSum))}</text>
+          <text x="${cx}" y="${cy + 16}" text-anchor="middle" class="donut-center-label">${billedSum > 0 ? 'made this month' : 'no bills yet'}</text>
+        </svg>
+      `;
+    }
+
+    function renderBreakdownPanel(allDocs) {
       const container = document.getElementById('dashBreakdownContainer');
+      const subEl = document.getElementById('dashBreakdownSub');
+      const countEl = document.getElementById('dashBreakdownRowCount');
+      const titleEl = document.getElementById('dashBreakdownTableTitle');
       if (!container) return;
 
       document.querySelectorAll('[data-breakdown-tab]').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.breakdownTab === breakdownTab);
       });
 
-      // Use periodDocs if filtering FY/Year, or all invoices if user selected a single Day so breakdown stays helpful
-      const sourceDocs = (dashPeriodMode === 'day') ? (cloudDocuments || []) : periodDocs;
-      const rows = computeRevenueBreakdown(sourceDocs, breakdownTab);
+      if (subEl) {
+        if (breakdownTab === 'month') {
+          subEl.textContent = 'Month-by-month paid earnings vs. unpaid pending invoices. Click any bar or row to filter bills below.';
+        } else if (breakdownTab === 'day') {
+          subEl.textContent = 'Daily paid earnings vs. unpaid pending invoices over the last 14 days. Click any bar or row to filter.';
+        } else {
+          subEl.textContent = 'Year-by-year paid earnings vs. unpaid pending invoices. Click any bar or row to filter.';
+        }
+      }
+
+      renderRevenueChart(allDocs);
+
+      const rows = computeRevenueBreakdown(allDocs, breakdownTab);
+      if (titleEl) {
+        titleEl.textContent = breakdownTab === 'day' ? 'Daily Totals' : (breakdownTab === 'month' ? 'Monthly Totals' : 'Yearly Totals');
+      }
+      if (countEl) {
+        countEl.textContent = `${rows.length} period${rows.length === 1 ? '' : 's'} with bills`;
+      }
 
       if (rows.length === 0) {
-        container.innerHTML = '<div style="padding: 22px 18px; text-align: center; font-size: 13px; color: var(--md-ink-muted);">No active GST invoices in this period yet. Approve a quotation or create an invoice to track daily, monthly &amp; yearly earnings.</div>';
+        container.innerHTML = '<div style="padding: 18px 20px; text-align: center; font-size: 13px; color: var(--md-ink-muted);">No active invoices recorded yet.</div>';
         return;
       }
 
@@ -8304,6 +9184,7 @@ service cloud.firestore {
           <tr>
             <th>${periodHeader}</th>
             <th style="text-align: center;">Invoices</th>
+            <th>Paid Split</th>
             <th style="text-align: right;">Total Billed</th>
             <th style="text-align: right;">Made (Paid)</th>
             <th style="text-align: right;">Unpaid Pending</th>
@@ -8313,30 +9194,27 @@ service cloud.firestore {
       `;
 
       const tbody = table.querySelector('tbody');
-      rows.slice(0, 31).forEach((row) => {
+      rows.slice(0, 12).forEach((row) => {
+        const paidPct = row.billed > 0 ? (row.paid / row.billed) * 100 : 0;
+        const unpaidPct = row.billed > 0 ? (row.unpaid / row.billed) * 100 : 0;
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>
             <button type="button" class="breakdown-period-btn">${escapeHtml(row.label)}</button>
           </td>
           <td style="text-align: center;" class="tabular">${row.count}</td>
+          <td>
+            <div class="mini-ratio-bar" title="${Math.round(paidPct)}% paid · ${Math.round(unpaidPct)}% unpaid">
+              <div class="mini-ratio-paid" style="width:${paidPct.toFixed(1)}%;"></div>
+              <div class="mini-ratio-unpaid" style="width:${unpaidPct.toFixed(1)}%;"></div>
+            </div>
+          </td>
           <td style="text-align: right; font-weight: 600;" class="tabular">${formatINR(row.billed)}</td>
-          <td style="text-align: right; font-weight: 700; color: #065f46;" class="tabular">${formatINR(row.paid)}</td>
-          <td style="text-align: right; font-weight: 600; color: ${row.unpaid > 0 ? '#9a3412' : 'var(--md-ink-muted)'};" class="tabular">${formatINR(row.unpaid)}</td>
+          <td style="text-align: right; font-weight: 700; color: #166534;" class="tabular">${formatINR(row.paid)}</td>
+          <td style="text-align: right; font-weight: 600; color: ${row.unpaid > 0 ? '#b45309' : 'var(--md-ink-muted)'};" class="tabular">${formatINR(row.unpaid)}</td>
         `;
         tr.querySelector('.breakdown-period-btn').addEventListener('click', () => {
-          dashVisibleLimit = DASH_PAGE_SIZE;
-          if (breakdownTab === 'day') {
-            dashPeriodMode = 'day';
-            dashFilterDay = row.key;
-          } else if (breakdownTab === 'month') {
-            dashPeriodMode = 'month';
-            dashFilterMonth = row.key;
-          } else {
-            dashPeriodMode = 'year';
-            dashFilterYear = row.key;
-          }
-          renderDashboard();
+          applyPeriodFilterFromChart(breakdownTab, row.key);
         });
         tbody.appendChild(tr);
       });
@@ -8567,20 +9445,43 @@ service cloud.firestore {
       const invSum = activeInvoices.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
       const qtnSum = activeQuotations.reduce((s, d) => s + (Number(d.grandTotal) || 0), 0);
 
+      const paidPct = invSum > 0 ? Math.round((paidSum / invSum) * 100) : 0;
+      const unpaidPct = invSum > 0 ? Math.round((unpaidSum / invSum) * 100) : 0;
+      const totalPipeline = invSum + qtnSum;
+      const invPipePct = totalPipeline > 0 ? Math.round((invSum / totalPipeline) * 100) : (invSum > 0 ? 100 : 0);
+      const qtnPipePct = totalPipeline > 0 ? Math.round((qtnSum / totalPipeline) * 100) : (qtnSum > 0 ? 100 : 0);
+
       const setText = (id, text) => {
         const el = document.getElementById(id);
         if (el) el.textContent = text;
       };
+      const setWidth = (id, pct) => {
+        const el = document.getElementById(id);
+        if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      };
+
       setText('kpiPaidAmount', formatINR(paidSum));
+      setText('kpiPaidRateText', `${paidPct}% collected`);
+      setWidth('kpiPaidProgressBar', paidPct);
       setText('kpiPaidCount', `${paidInvoices.length} paid invoice${paidInvoices.length === 1 ? '' : 's'} · ${periodLabel}`);
+
       setText('kpiUnpaidAmount', formatINR(unpaidSum));
+      setText('kpiUnpaidRateText', `${unpaidPct}% pending`);
+      setWidth('kpiUnpaidProgressBar', unpaidPct);
       setText('kpiUnpaidCount', `${unpaidInvoices.length} unpaid active invoice${unpaidInvoices.length === 1 ? '' : 's'}`);
+
       setText('kpiInvoiceAmount', formatINR(invSum));
+      setText('kpiInvoiceShareText', `${activeInvoices.length} active`);
+      setWidth('kpiInvoiceProgressBar', invPipePct);
       setText('kpiInvoiceCount', `${activeInvoices.length} active invoice${activeInvoices.length === 1 ? '' : 's'}${cancelledInvCount ? ` (${cancelledInvCount} cancelled excluded)` : ''}`);
+
       setText('kpiQuotationAmount', formatINR(qtnSum));
+      setText('kpiQuotationShareText', `${activeQuotations.length} open`);
+      setWidth('kpiQuotationProgressBar', qtnPipePct);
       setText('kpiQuotationCount', `${activeQuotations.length} active quotation${activeQuotations.length === 1 ? '' : 's'}${excludedQtnCount ? ` (${excludedQtnCount} declined/cancelled excluded)` : ''}`);
 
-      renderBreakdownPanel(periodDocs);
+      renderBreakdownPanel(docs);
+      renderThisMonthPanel(docs);
 
       const isTodayGstActive = computeGstModeForNewDoc(getTodayISO()) === 'gst';
       const newInvBtnLabelEl = document.getElementById('btnDashNewInvoiceLabel');
@@ -9302,10 +10203,25 @@ service cloud.firestore {
 
       document.querySelectorAll('[data-breakdown-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          breakdownTab = btn.dataset.breakdownTab || 'day';
+          breakdownTab = btn.dataset.breakdownTab || 'month';
           renderDashboard();
         });
       });
+
+      const filterThisMonthBtn = document.getElementById('btnFilterThisMonth');
+      if (filterThisMonthBtn) {
+        filterThisMonthBtn.addEventListener('click', () => {
+          dashVisibleLimit = DASH_PAGE_SIZE;
+          dashPeriodMode = 'month';
+          dashFilterMonth = getTodayISO().slice(0, 7);
+          breakdownTab = 'month';
+          renderDashboard();
+          const tblPanel = document.getElementById('dashDocsContainer');
+          if (tblPanel && typeof tblPanel.scrollIntoView === 'function') {
+            tblPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
+      }
 
       document.getElementById('btnExportExcel').addEventListener('click', exportBillsToExcel);
 
