@@ -2057,6 +2057,12 @@
       border-color: #fde68a;
     }
 
+    .cloud-pill.error {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+
     .cloud-dot {
       width: 7px;
       height: 7px;
@@ -4261,6 +4267,107 @@
       return out;
     }
 
+    let needsRulesPublish = false;
+
+    function isPermissionDeniedError(err) {
+      const code = err && err.code ? String(err.code) : '';
+      const msg = (err && typeof err.message === 'string' ? err.message : String(err || '')).toLowerCase();
+      return code === 'permission-denied' || msg.includes('missing or insufficient permissions');
+    }
+
+    function showRulesAlertBanner() {
+      needsRulesPublish = true;
+      const rulesBanner = document.getElementById('rulesAlertBanner');
+      if (rulesBanner) rulesBanner.classList.remove('hidden');
+    }
+
+    function clearRulesAlertBanner() {
+      needsRulesPublish = false;
+      const rulesBanner = document.getElementById('rulesAlertBanner');
+      if (rulesBanner) rulesBanner.classList.add('hidden');
+    }
+
+    function validateDocPayloadClientSide(data, userId, docId) {
+      const errs = [];
+      if (!data || typeof data !== 'object') return ['document payload is empty'];
+      const isStr = (v, max) => typeof v === 'string' && v.length <= max;
+      const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+      const idToCheck = String(docId || data.id || '');
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(idToCheck)) errs.push('invalid document ID');
+      if (userId && data.ownerId !== userId) errs.push('owner mismatch');
+      if (!['invoice', 'quotation'].includes(data.docType)) errs.push('invalid document type');
+      if (!isStr(data.docNumber, 64)) errs.push('document number too long');
+      if (!isStr(data.docDate, 20)) errs.push('invalid document date');
+      if (!['draft', 'saved', 'converted'].includes(data.status)) errs.push('invalid status');
+      if (!['pending', 'approved', 'declined', 'cancelled'].includes(data.approvalStatus)) errs.push('invalid approval status');
+      if (!['unpaid', 'paid'].includes(data.paymentStatus)) errs.push('invalid payment status');
+      if (!isStr(data.convertedInvoiceId, 128) || !isStr(data.convertedInvoiceNumber, 64)) errs.push('invalid linked invoice ref');
+      if (!isStr(data.sourceQuotationId, 128) || !isStr(data.sourceQuotationNumber, 64)) errs.push('invalid source quotation ref');
+      const c = data.customer;
+      if (!c || typeof c !== 'object') {
+        errs.push('missing customer details');
+      } else {
+        if (!isStr(c.name, 200)) errs.push('client name too long (max 200)');
+        if (!isStr(c.address, 1000)) errs.push('client address too long (max 1000)');
+        if (!isStr(c.gstin, 32)) errs.push('client GSTIN too long (max 32)');
+        if (!isStr(c.contact, 200)) errs.push('client contact too long (max 200)');
+      }
+      if (!Array.isArray(data.projectRows) || data.projectRows.length < 1 || data.projectRows.length > 15) {
+        errs.push('project rows must be 1-15');
+      } else {
+        data.projectRows.forEach((r, idx) => {
+          if (!r || typeof r !== 'object' || !isStr(r.description, 2000)) {
+            errs.push(`project row ${idx + 1} invalid`);
+          }
+        });
+      }
+      if (!Array.isArray(data.items) || data.items.length < 1 || data.items.length > 25) {
+        errs.push('items must be 1-25');
+      } else {
+        data.items.forEach((it, idx) => {
+          if (!it || typeof it !== 'object') {
+            errs.push(`item ${idx + 1} invalid`);
+            return;
+          }
+          if (!isStr(it.description, 2000)) errs.push(`item ${idx + 1} description too long`);
+          if (!isStr(it.image, 250000)) errs.push(`item ${idx + 1} photo too large (max 245 KB)`);
+          if ('hsn' in it && !isStr(it.hsn, 8)) errs.push(`item ${idx + 1} HSN too long (max 8)`);
+          if (!(isNum(it.qty) || isStr(it.qty, 24))) errs.push(`item ${idx + 1} quantity invalid`);
+          if (!(isNum(it.unitPrice) || isStr(it.unitPrice, 24))) errs.push(`item ${idx + 1} price invalid`);
+        });
+      }
+      if (!isStr(data.gstRateMode, 16)) errs.push('invalid GST rate mode');
+      if (!isNum(data.customGstRate) || data.customGstRate < 0 || data.customGstRate > 100) errs.push('GST rate must be 0-100');
+      if (!['intra', 'inter'].includes(data.taxType)) errs.push('invalid tax type');
+      if (!isStr(data.terms, 4000)) errs.push('terms too long (max 4000)');
+      if (!isNum(data.subtotal) || data.subtotal < 0) errs.push('invalid subtotal');
+      if (!isNum(data.taxTotal) || data.taxTotal < 0) errs.push('invalid tax total');
+      if (!isNum(data.roundOff) || data.roundOff < -1 || data.roundOff > 1) errs.push('invalid round-off');
+      if (!isNum(data.grandTotal) || data.grandTotal < 0) errs.push('invalid grand total');
+      if ('gstMode' in data && !['none', 'gst'].includes(data.gstMode)) errs.push('invalid GST mode');
+      if ('priceMode' in data && !['exclusive', 'inclusive'].includes(data.priceMode)) errs.push('invalid price mode');
+      if ('placeOfSupply' in data && !isStr(data.placeOfSupply, 40)) errs.push('place of supply too long');
+      return errs;
+    }
+
+    function buildLegacyCompatibleDocPayload(payload) {
+      if (!payload || typeof payload !== 'object') return null;
+      // Preserve explicit non-GST mode on invoices so resolveDocGstMode never treats them as legacy GST invoices
+      if (payload.docType === 'invoice' && payload.gstMode === 'none') return null;
+      if (payload.priceMode === 'inclusive') return null;
+      const legacyItems = (Array.isArray(payload.items) ? payload.items : []).map((it) => ({
+        description: String(it.description || '').slice(0, 2000),
+        image: String(it.image || ''),
+        qty: it.qty,
+        unitPrice: it.unitPrice
+      }));
+      const out = { ...payload, items: legacyItems };
+      delete out.gstMode;
+      delete out.priceMode;
+      delete out.placeOfSupply;
+      return out;
+    }
+
     async function probeSettingsWriteAccess(uid) {
       try {
         const settingsRef = doc(db, 'users', uid, 'settings', 'company');
@@ -4268,16 +4375,14 @@
         const counters = getCounters();
         const probePayload = buildCompanySettingsPayload(uid, co, counters, cloudCompany?.logoDataUrl || '', cloudCompany?.sealDataUrl || '');
         const res = await withWriteTimeout(setDoc(settingsRef, probePayload), 6000);
-        if (res && !res.timedOut) {
-          cloudCompany = probePayload;
-          cloudCompanyExists = true;
+        if (res && res.timedOut) {
+          return { ok: false, denied: false, timedOut: true };
         }
-        return { ok: true };
+        cloudCompany = probePayload;
+        cloudCompanyExists = true;
+        return { ok: true, denied: false, timedOut: false };
       } catch (probeErr) {
-        const pCode = probeErr && probeErr.code ? String(probeErr.code) : '';
-        const pMsg = (probeErr instanceof Error ? probeErr.message : String(probeErr)).toLowerCase();
-        const denied = pCode === 'permission-denied' || pMsg.includes('missing or insufficient permissions');
-        return { ok: false, denied };
+        return { ok: false, denied: isPermissionDeniedError(probeErr), timedOut: false };
       }
     }
 
@@ -4304,33 +4409,47 @@
 
       if (code === 'permission-denied' || lower.includes('missing or insufficient permissions')) {
         const uid = auth.currentUser?.uid;
-        const isDocOrCustWrite = uid && (path.includes('/documents/') || path.includes('/customers/')) &&
+        const isDocWrite = Boolean(uid) && path.includes('/documents/') &&
+          operationType !== OperationType.LIST && operationType !== OperationType.GET && operationType !== OperationType.DELETE;
+        const isCustWrite = Boolean(uid) && path.includes('/customers/') &&
           operationType !== OperationType.LIST && operationType !== OperationType.GET && operationType !== OperationType.DELETE;
 
-        if (isDocOrCustWrite) {
-          const probe = await probeSettingsWriteAccess(uid);
-          if (probe.ok) {
-            const rulesBanner = document.getElementById('rulesAlertBanner');
-            if (rulesBanner) rulesBanner.classList.add('hidden');
+        if (isDocWrite && payloadShapeContext) {
+          const clientErrs = validateDocPayloadClientSide(payloadShapeContext, uid, payloadShapeContext.id);
+          if (clientErrs.length > 0) {
             console.error(
-              "Firestore validation rejected payload shape:",
+              'Firestore validation rejected payload shape:',
+              clientErrs,
               JSON.stringify(summarizePayloadShape(payloadShapeContext)),
               errInfo
             );
-            showToast("Couldn't save: data rejected by validation", 5000);
+            showToast(`Couldn't save: ${clientErrs[0]}`, 5000);
             return;
           }
-          if (!probe.denied) {
-            console.warn('Firestore validation probe inconclusive:', JSON.stringify(errInfo));
-            showToast("Couldn't save: data rejected by validation", 5000);
+        }
+
+        if (isDocWrite || isCustWrite) {
+          const probe = await probeSettingsWriteAccess(uid);
+          if (probe.timedOut) {
+            console.warn('Firestore permission probe timed out:', JSON.stringify(errInfo));
+            showToast('Offline – will sync when online', 4000);
+            return;
+          }
+          if (probe.ok) {
+            console.warn(
+              'Firestore rejected a locally-valid document write (likely outdated published rules):',
+              JSON.stringify(summarizePayloadShape(payloadShapeContext)),
+              errInfo
+            );
+            showRulesAlertBanner();
+            showToast('Cloud rules rejected saving. Click "Copy Rules" at the top and publish in Firebase Console → Firestore → Rules.', 6500);
             return;
           }
         }
 
         console.warn('Firestore Rules Notice (publish firestore.rules in Firebase Console):', JSON.stringify(errInfo));
-        const rulesBanner = document.getElementById('rulesAlertBanner');
-        if (rulesBanner) rulesBanner.classList.remove('hidden');
-        showToast('Cloud permission denied. Click "Copy Rules" at the top and publish in Firebase Console -> Firestore -> Rules.', 6000);
+        showRulesAlertBanner();
+        showToast('Cloud permission denied. Click "Copy Rules" at the top and publish in Firebase Console → Firestore → Rules.', 6500);
         return;
       }
 
@@ -4660,7 +4779,8 @@ service cloud.firestore {
       }
     }
   }
-}`;
+}
+`;
 
     /* ========================================================================
        COMPANY CONFIG — EDIT YOUR DEFAULT BUSINESS DETAILS HERE
@@ -5173,9 +5293,10 @@ service cloud.firestore {
       const pill = document.getElementById('cloudStatusPill');
       const label = document.getElementById('cloudStatusText');
       if (!pill || !label) return;
-      pill.classList.remove('syncing', 'offline');
+      pill.classList.remove('syncing', 'offline', 'error');
       if (mode === 'syncing') pill.classList.add('syncing');
       if (mode === 'offline') pill.classList.add('offline');
+      if (mode === 'error') pill.classList.add('error');
       label.textContent = text;
     }
 
@@ -5355,7 +5476,7 @@ service cloud.firestore {
         setCloudStatus('synced', 'Cloud Synced');
         return true;
       } catch (err) {
-        setCloudStatus(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Sync Error' : 'Offline');
+        setCloudStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Sync Error' : 'Offline');
         handleFirestoreError(err, OperationType.WRITE, path);
         return false;
       }
@@ -7652,8 +7773,53 @@ service cloud.firestore {
         const writeOp = existingCust ? updateDoc(custRef, custPayload) : setDoc(custRef, custPayload);
         await withWriteTimeout(writeOp, 8000);
       } catch (err) {
+        if (isPermissionDeniedError(err) && 'state' in custPayload) {
+          const legacyCustPayload = { ...custPayload };
+          delete legacyCustPayload.state;
+          try {
+            const custRef = doc(db, 'users', uid, 'customers', custId);
+            const retryOp = existingCust ? updateDoc(custRef, legacyCustPayload) : setDoc(custRef, legacyCustPayload);
+            await withWriteTimeout(retryOp, 8000);
+            showRulesAlertBanner();
+            return;
+          } catch (retryErr) {
+            await handleFirestoreError(retryErr, existingCust ? OperationType.UPDATE : OperationType.CREATE, path, legacyCustPayload);
+            return;
+          }
+        }
         await handleFirestoreError(err, existingCust ? OperationType.UPDATE : OperationType.CREATE, path, custPayload);
       }
+    }
+
+    function buildDocUpdateFields(payload) {
+      const fields = {
+        docType: payload.docType,
+        docNumber: payload.docNumber,
+        docDate: payload.docDate,
+        status: payload.status,
+        approvalStatus: payload.approvalStatus,
+        paymentStatus: payload.paymentStatus,
+        convertedInvoiceId: payload.convertedInvoiceId,
+        convertedInvoiceNumber: payload.convertedInvoiceNumber,
+        sourceQuotationId: payload.sourceQuotationId,
+        sourceQuotationNumber: payload.sourceQuotationNumber,
+        customer: payload.customer,
+        projectRows: payload.projectRows,
+        items: payload.items,
+        gstRateMode: payload.gstRateMode,
+        customGstRate: payload.customGstRate,
+        taxType: payload.taxType,
+        terms: payload.terms,
+        subtotal: payload.subtotal,
+        taxTotal: payload.taxTotal,
+        roundOff: payload.roundOff,
+        grandTotal: payload.grandTotal,
+        updatedAt: serverTimestamp()
+      };
+      if ('gstMode' in payload) fields.gstMode = payload.gstMode;
+      if ('priceMode' in payload) fields.priceMode = payload.priceMode;
+      if ('placeOfSupply' in payload) fields.placeOfSupply = payload.placeOfSupply;
+      return fields;
     }
 
     async function persistDocPayloadToCloud(payload, isNewDoc) {
@@ -7667,58 +7833,72 @@ service cloud.firestore {
       const docId = payload.id;
       const docRef = doc(db, 'users', uid, 'documents', docId);
       let existsInCloud = cloudDocuments.some((d) => d.id === docId);
+      let lookupResolved = existsInCloud;
 
       if (!existsInCloud) {
         try {
           const snapRes = await withWriteTimeout(getDoc(docRef), 4500);
-          existsInCloud = !snapRes.timedOut && snapRes.value && snapRes.value.exists();
+          if (!snapRes.timedOut && snapRes.value) {
+            existsInCloud = snapRes.value.exists();
+            lookupResolved = true;
+          }
         } catch {
           existsInCloud = false;
         }
       }
 
-      if (existsInCloud) {
-        const res = await withWriteTimeout(
-          updateDoc(docRef, {
-            docType: payload.docType,
-            docNumber: payload.docNumber,
-            docDate: payload.docDate,
-            status: payload.status,
-            approvalStatus: payload.approvalStatus,
-            paymentStatus: payload.paymentStatus,
-            gstMode: payload.gstMode,
-            priceMode: payload.priceMode,
-            placeOfSupply: payload.placeOfSupply,
-            convertedInvoiceId: payload.convertedInvoiceId,
-            convertedInvoiceNumber: payload.convertedInvoiceNumber,
-            sourceQuotationId: payload.sourceQuotationId,
-            sourceQuotationNumber: payload.sourceQuotationNumber,
-            customer: payload.customer,
-            projectRows: payload.projectRows,
-            items: payload.items,
-            gstRateMode: payload.gstRateMode,
-            customGstRate: payload.customGstRate,
-            taxType: payload.taxType,
-            terms: payload.terms,
-            subtotal: payload.subtotal,
-            taxTotal: payload.taxTotal,
-            roundOff: payload.roundOff,
-            grandTotal: payload.grandTotal,
-            updatedAt: serverTimestamp()
-          }),
-          10000
-        );
-        return { existsInCloud: true, timedOut: res.timedOut };
-      } else {
+      // If this is an existing document and the lookup was inconclusive (e.g. slow network),
+      // prefer updateDoc first so we never overwrite createdAt on an existing record.
+      const shouldTryUpdate = existsInCloud || (!isNewDoc && !lookupResolved);
+
+      const performWrite = async (dataPayload, useUpdate) => {
+        if (useUpdate) {
+          const res = await withWriteTimeout(updateDoc(docRef, buildDocUpdateFields(dataPayload)), 10000);
+          return { existsInCloud: true, timedOut: res.timedOut };
+        }
         const res = await withWriteTimeout(
           setDoc(docRef, {
-            ...payload,
+            ...dataPayload,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
           }),
           10000
         );
         return { existsInCloud: false, timedOut: res.timedOut };
+      };
+
+      const executeWithRecovery = async (dataPayload) => {
+        try {
+          return await performWrite(dataPayload, shouldTryUpdate);
+        } catch (err) {
+          const code = err && err.code ? String(err.code) : '';
+          if (shouldTryUpdate && !existsInCloud && code === 'not-found') {
+            return await performWrite(dataPayload, false);
+          }
+          // If setDoc hit permission-denied on an existing doc whose lookup failed, retry with updateDoc
+          if (!shouldTryUpdate && isPermissionDeniedError(err) && !isNewDoc) {
+            return await performWrite(dataPayload, true);
+          }
+          throw err;
+        }
+      };
+
+      try {
+        const result = await executeWithRecovery(payload);
+        if (!result.timedOut && needsRulesPublish) {
+          clearRulesAlertBanner();
+        }
+        return result;
+      } catch (err) {
+        if (isPermissionDeniedError(err)) {
+          const legacyPayload = buildLegacyCompatibleDocPayload(payload);
+          if (legacyPayload) {
+            const legacyResult = await executeWithRecovery(legacyPayload);
+            showRulesAlertBanner();
+            return { ...legacyResult, usedLegacyCompat: true };
+          }
+        }
+        throw err;
       }
     }
 
@@ -7813,7 +7993,20 @@ service cloud.firestore {
             }
           } else {
             setCloudStatus('synced', 'Cloud Synced');
-            if (!silent) {
+            if (writeRes.usedLegacyCompat) {
+              const badge = document.getElementById('editorStatusBadge');
+              const detail = document.getElementById('editorStatusDetail');
+              if (badge) {
+                badge.classList.remove('not-saved', 'unsaved');
+                badge.textContent = `${state.docNumber || 'Document'} · Saved`;
+              }
+              if (detail) {
+                detail.textContent = 'Saved in compatibility mode — publish updated Rules (Copy Rules above) for full GST fields.';
+              }
+              if (!silent) {
+                showToast(`${state.docNumber} saved to cloud. Publish updated Rules (Copy Rules above) when ready.`, 5000);
+              }
+            } else if (!silent) {
               const typeText = state.docType === 'invoice'
                 ? (state.gstMode === 'gst' ? 'GST Invoice' : 'Invoice')
                 : 'Quotation';
@@ -7844,12 +8037,20 @@ service cloud.firestore {
             return docId;
           }
 
-          setCloudStatus('synced', 'Sync Error');
-          if (!silent) {
-            await handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path, payload);
-          } else {
-            await handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path, payload);
+          setCloudStatus('error', 'Save Failed');
+          const badge = document.getElementById('editorStatusBadge');
+          const detail = document.getElementById('editorStatusDetail');
+          if (badge) {
+            badge.classList.remove('unsaved');
+            badge.classList.add('not-saved');
+            badge.textContent = 'NOT SAVED – cloud error';
           }
+          if (detail) {
+            detail.textContent = isPermissionDeniedError(err)
+              ? 'Publish the latest Rules (Copy Rules above), then click Save Now.'
+              : 'Draft kept in this browser. Check connection and click Save Now.';
+          }
+          await handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path, payload);
           return null;
         } finally {
           inFlightSaveCount = Math.max(0, inFlightSaveCount - 1);
@@ -8136,7 +8337,7 @@ service cloud.firestore {
         }
         return invPayload;
       } catch (err) {
-        setCloudStatus('synced', 'Sync Error');
+        setCloudStatus('error', 'Sync Error');
         await handleFirestoreError(err, OperationType.WRITE, `users/${uid}/documents`);
         return null;
       }
@@ -8220,7 +8421,7 @@ service cloud.firestore {
           setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
           showToast(res.timedOut ? 'Offline – will sync when online' : `Quotation set to ${getApprovalLabel(normalized)} & linked invoice cancelled.`);
         } catch (err) {
-          setCloudStatus('synced', 'Sync Error');
+          setCloudStatus('error', 'Sync Error');
           await handleFirestoreError(err, OperationType.WRITE, `users/${uid}/documents/${qtnId}`);
         }
         return;
@@ -8294,7 +8495,7 @@ service cloud.firestore {
         setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
         showToast(res.timedOut ? 'Offline – cancellation queued for sync.' : `Invoice ${docItem.docNumber || ''} marked CANCELLED.`);
       } catch (err) {
-        setCloudStatus('synced', 'Sync Error');
+        setCloudStatus('error', 'Sync Error');
         await handleFirestoreError(err, OperationType.UPDATE, path);
       }
     }
@@ -8387,7 +8588,7 @@ service cloud.firestore {
         setCloudStatus(res.timedOut ? 'offline' : 'synced', res.timedOut ? 'Offline – will sync when online' : 'Cloud Synced');
         showToast(res.timedOut ? 'Offline – deletion queued for sync.' : 'Document deleted from cloud.');
       } catch (err) {
-        setCloudStatus('synced', 'Sync Error');
+        setCloudStatus('error', 'Sync Error');
         await handleFirestoreError(err, OperationType.DELETE, path);
       }
     }
@@ -8666,7 +8867,7 @@ service cloud.firestore {
         setCloudStatus('synced', 'Cloud Synced');
         showToast('Local bills and clients synced to cloud!');
       } catch (err) {
-        setCloudStatus('synced', 'Sync Error');
+        setCloudStatus('error', 'Sync Error');
         await handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
       } finally {
         if (btn) btn.disabled = false;
@@ -9877,8 +10078,10 @@ service cloud.firestore {
 
         checkDuplicateDocNumberWarning();
         setCloudStatus(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Cloud Synced' : 'Offline');
-        const rulesBanner = document.getElementById('rulesAlertBanner');
-        if (rulesBanner) rulesBanner.classList.add('hidden');
+        if (!needsRulesPublish) {
+          const rulesBanner = document.getElementById('rulesAlertBanner');
+          if (rulesBanner) rulesBanner.classList.add('hidden');
+        }
         updateLocalMigrationBanner();
         if (activeView === 'dashboard') renderDashboard();
         if (document.getElementById('historyDrawer').classList.contains('open')) renderHistoryDrawer();
