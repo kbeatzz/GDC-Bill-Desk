@@ -11,7 +11,7 @@ service cloud.firestore {
     // =========================================================================
     function isSignedIn() {
       return request.auth != null
-        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';
     }
 
     function isOwner(userId) {
@@ -238,9 +238,9 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && isValidId(docId)
           && isValidDocument(incoming(), userId, docId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'docType', 'docNumber', 'docDate', 'status',
@@ -267,9 +267,9 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && isValidId(customerId)
           && isValidCustomer(incoming(), userId, customerId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'name', 'address', 'gstin', 'contact', 'state', 'updatedAt'
@@ -290,7 +290,7 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && settingId == 'company'
           && isValidCompanySettings(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'companyName', 'address', 'gstin', 'phone', 'email',

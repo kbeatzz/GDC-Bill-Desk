@@ -577,6 +577,59 @@
       display: block;
     }
 
+    .desc-field-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .desc-history-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+      min-height: 20px;
+    }
+
+    .desc-history-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--md-ink-muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: background-color var(--ease-standard), color var(--ease-standard), opacity var(--ease-standard), border-color var(--ease-standard);
+    }
+
+    .desc-history-btn svg {
+      width: 11px;
+      height: 11px;
+      flex-shrink: 0;
+    }
+
+    .desc-history-btn:hover:not(:disabled) {
+      background: var(--md-primary-container);
+      color: var(--md-primary);
+      border-color: rgba(26, 86, 219, 0.16);
+    }
+
+    .desc-history-btn:focus-visible {
+      outline: none;
+      border-color: var(--md-primary);
+      box-shadow: 0 0 0 2px rgba(26, 86, 219, 0.16);
+    }
+
+    .desc-history-btn:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+
     .doc-input.align-right {
       text-align: right;
     }
@@ -1473,6 +1526,34 @@
       transform: translate(-50%, 0);
     }
 
+    .toast.has-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      pointer-events: auto;
+      text-align: left;
+    }
+
+    .toast-action-btn {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border: 1px solid rgba(147, 197, 253, 0.45);
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .toast-action-btn:hover {
+      background: rgba(59, 130, 246, 0.38);
+      color: #dbeafe;
+    }
+
     /* Offline Notice Banner (only visible when navigator.onLine is false) */
     .offline-banner {
       background: #1e293b;
@@ -1676,7 +1757,8 @@
       .table-actions-bar,
       .customer-picker-wrap,
       .col-action,
-      .action-cell {
+      .action-cell,
+      .desc-history-actions {
         display: none !important;
       }
 
@@ -4268,6 +4350,7 @@
     }
 
     let needsRulesPublish = false;
+    let lastCloudSaveError = null;
 
     function isPermissionDeniedError(err) {
       const code = err && err.code ? String(err.code) : '';
@@ -4285,6 +4368,53 @@
       needsRulesPublish = false;
       const rulesBanner = document.getElementById('rulesAlertBanner');
       if (rulesBanner) rulesBanner.classList.add('hidden');
+    }
+
+    function formatShortErrorPath(path) {
+      const s = String(path || '');
+      const idx = s.indexOf('/documents/');
+      if (idx !== -1) return s.slice(idx + 1);
+      const cIdx = s.indexOf('/customers/');
+      if (cIdx !== -1) return s.slice(cIdx + 1);
+      const sIdx = s.indexOf('/settings/');
+      if (sIdx !== -1) return s.slice(sIdx + 1);
+      return s;
+    }
+
+    function validateCompanySettingsClientSide(data, userId) {
+      const errs = [];
+      if (!data || typeof data !== 'object') return ['company settings payload is empty'];
+      const isStr = (v, max) => typeof v === 'string' && v.length <= max;
+      if (userId && data.ownerId !== userId) errs.push('company ownerId mismatch');
+      if (typeof data.companyName !== 'string' || data.companyName.length < 1 || data.companyName.length > 200) {
+        errs.push('company name must be 1-200 chars');
+      }
+      if (!isStr(data.address, 1000)) errs.push('company address too long (max 1000)');
+      if (!isStr(data.gstin, 32)) errs.push('company GSTIN too long (max 32)');
+      if (!isStr(data.phone, 64)) errs.push('company phone too long (max 64)');
+      if (!isStr(data.email, 200)) errs.push('company email too long (max 200)');
+      const b = data.bank;
+      if (!b || typeof b !== 'object') {
+        errs.push('missing bank map');
+      } else {
+        if (!isStr(b.bankName, 150)) errs.push('bankName too long');
+        if (!isStr(b.accountNo, 64)) errs.push('accountNo too long');
+        if (!isStr(b.branch, 150)) errs.push('branch too long');
+        if (!isStr(b.ifsc, 32)) errs.push('ifsc too long');
+        if (!isStr(b.gpay, 64)) errs.push('gpay too long');
+      }
+      if (!isStr(data.logoDataUrl, 350000)) errs.push('logo too large (max 350 KB)');
+      if (!isStr(data.sealDataUrl, 350000)) errs.push('seal too large (max 350 KB)');
+      if (!Number.isInteger(data.invoiceSeq) || data.invoiceSeq < 1 || data.invoiceSeq > 1000000) errs.push('invoiceSeq must be integer 1-1000000');
+      if (!Number.isInteger(data.quotationSeq) || data.quotationSeq < 1 || data.quotationSeq > 1000000) errs.push('quotationSeq must be integer 1-1000000');
+      if ('gstRegistered' in data && typeof data.gstRegistered !== 'boolean') errs.push('gstRegistered must be boolean');
+      if ('gstEffectiveDate' in data && !isStr(data.gstEffectiveDate, 20)) errs.push('gstEffectiveDate too long');
+      if ('companyStateCode' in data && !isStr(data.companyStateCode, 40)) errs.push('companyStateCode too long');
+      if ('footerNote' in data && !isStr(data.footerNote, 300)) errs.push('footerNote too long (max 300)');
+      if ('numberingStyle' in data && !['simple', 'fy'].includes(data.numberingStyle)) errs.push('invalid numberingStyle');
+      if ('invoiceSeqByFy' in data && (!data.invoiceSeqByFy || typeof data.invoiceSeqByFy !== 'object' || Object.keys(data.invoiceSeqByFy).length > 50)) errs.push('invoiceSeqByFy invalid');
+      if ('quotationSeqByFy' in data && (!data.quotationSeqByFy || typeof data.quotationSeqByFy !== 'object' || Object.keys(data.quotationSeqByFy).length > 50)) errs.push('quotationSeqByFy invalid');
+      return errs;
     }
 
     function validateDocPayloadClientSide(data, userId, docId) {
@@ -4368,99 +4498,66 @@
       return out;
     }
 
-    async function probeSettingsWriteAccess(uid) {
-      try {
-        const settingsRef = doc(db, 'users', uid, 'settings', 'company');
-        const co = getCompanyDetails();
-        const counters = getCounters();
-        const probePayload = buildCompanySettingsPayload(uid, co, counters, cloudCompany?.logoDataUrl || '', cloudCompany?.sealDataUrl || '');
-        const res = await withWriteTimeout(setDoc(settingsRef, probePayload), 6000);
-        if (res && res.timedOut) {
-          return { ok: false, denied: false, timedOut: true };
-        }
-        cloudCompany = probePayload;
-        cloudCompanyExists = true;
-        return { ok: true, denied: false, timedOut: false };
-      } catch (probeErr) {
-        return { ok: false, denied: isPermissionDeniedError(probeErr), timedOut: false };
-      }
-    }
-
     async function handleFirestoreError(error, operationType, path, payloadShapeContext = null) {
-      const code = error && error.code ? String(error.code) : '';
-      const message = error instanceof Error ? error.message : String(error);
+      const code = error && error.code ? String(error.code) : 'unknown';
+      const message = error && typeof error.message === 'string' ? error.message : String(error || 'Unknown error');
       const lower = message.toLowerCase();
+      const shortPath = formatShortErrorPath(path);
+      const uid = auth.currentUser?.uid || null;
+      const providerId = auth.currentUser?.providerData?.[0]?.providerId || null;
+      const retryErr = error && error.compatRetryError ? {
+        code: error.compatRetryError.code ? String(error.compatRetryError.code) : 'unknown',
+        message: error.compatRetryError.message ? String(error.compatRetryError.message) : String(error.compatRetryError)
+      } : null;
+
+      let clientErrs = [];
+      if (payloadShapeContext && path.includes('/documents/')) {
+        clientErrs = validateDocPayloadClientSide(payloadShapeContext, uid, payloadShapeContext.id);
+      } else if (payloadShapeContext && path.includes('/settings/company')) {
+        clientErrs = validateCompanySettingsClientSide(payloadShapeContext, uid);
+      }
+
       const errInfo = {
         code,
         error: message,
-        authInfo: {
-          userId: auth.currentUser?.uid || null,
-          email: auth.currentUser?.email || null,
-          isAnonymous: auth.currentUser?.isAnonymous ?? null
-        },
         operationType,
-        path
+        path,
+        authInfo: {
+          userId: uid,
+          email: auth.currentUser?.email || null,
+          isAnonymous: auth.currentUser?.isAnonymous ?? null,
+          providerId
+        },
+        clientValidationErrors: clientErrs,
+        compatRetryError: retryErr,
+        payloadShape: payloadShapeContext ? summarizePayloadShape(payloadShapeContext) : null
       };
+
+      console.error(`[Firestore ${code}] ${operationType.toUpperCase()} ${path}:`, errInfo);
+
       if (code === 'unauthenticated' || code.startsWith('auth/') || lower.includes('unauthenticated')) {
-        console.warn('Firestore Auth Notice:', JSON.stringify(errInfo));
         showToast('Your sign-in session expired. Please sign in again.', 5000);
         return;
       }
 
-      if (code === 'permission-denied' || lower.includes('missing or insufficient permissions')) {
-        const uid = auth.currentUser?.uid;
-        const isDocWrite = Boolean(uid) && path.includes('/documents/') &&
-          operationType !== OperationType.LIST && operationType !== OperationType.GET && operationType !== OperationType.DELETE;
-        const isCustWrite = Boolean(uid) && path.includes('/customers/') &&
-          operationType !== OperationType.LIST && operationType !== OperationType.GET && operationType !== OperationType.DELETE;
-
-        if (isDocWrite && payloadShapeContext) {
-          const clientErrs = validateDocPayloadClientSide(payloadShapeContext, uid, payloadShapeContext.id);
-          if (clientErrs.length > 0) {
-            console.error(
-              'Firestore validation rejected payload shape:',
-              clientErrs,
-              JSON.stringify(summarizePayloadShape(payloadShapeContext)),
-              errInfo
-            );
-            showToast(`Couldn't save: ${clientErrs[0]}`, 5000);
-            return;
-          }
-        }
-
-        if (isDocWrite || isCustWrite) {
-          const probe = await probeSettingsWriteAccess(uid);
-          if (probe.timedOut) {
-            console.warn('Firestore permission probe timed out:', JSON.stringify(errInfo));
-            showToast('Offline – will sync when online', 4000);
-            return;
-          }
-          if (probe.ok) {
-            console.warn(
-              'Firestore rejected a locally-valid document write (likely outdated published rules):',
-              JSON.stringify(summarizePayloadShape(payloadShapeContext)),
-              errInfo
-            );
-            showRulesAlertBanner();
-            showToast('Cloud rules rejected saving. Click "Copy Rules" at the top and publish in Firebase Console → Firestore → Rules.', 6500);
-            return;
-          }
-        }
-
-        console.warn('Firestore Rules Notice (publish firestore.rules in Firebase Console):', JSON.stringify(errInfo));
-        showRulesAlertBanner();
-        showToast('Cloud permission denied. Click "Copy Rules" at the top and publish in Firebase Console → Firestore → Rules.', 6500);
-        return;
-      }
-
       if (code === 'unavailable' || lower.includes('offline')) {
-        console.warn('Firestore Offline Notice:', JSON.stringify(errInfo));
         showToast('Offline – will sync when online', 4000);
         return;
       }
 
-      console.error('Firestore Error: ', JSON.stringify(errInfo));
-      showToast(`Cloud sync error: ${message}`, 4500);
+      if (clientErrs.length > 0) {
+        showToast(`Couldn't save (${code}): ${clientErrs[0]}`, 6000);
+        return;
+      }
+
+      if (code === 'permission-denied' || lower.includes('missing or insufficient permissions')) {
+        showRulesAlertBanner();
+        const extra = retryErr ? ` (compat retry: ${retryErr.code})` : '';
+        showToast(`Cloud rejected (${code}) at ${shortPath}${extra}. Check Console or click Copy Rules to publish.`, 7000);
+        return;
+      }
+
+      showToast(`Cloud error (${code}) at ${shortPath}: ${message}`, 6000);
     }
 
     async function testConnection() {
@@ -4487,7 +4584,7 @@ service cloud.firestore {
     // =========================================================================
     function isSignedIn() {
       return request.auth != null
-        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';
     }
 
     function isOwner(userId) {
@@ -4714,9 +4811,9 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && isValidId(docId)
           && isValidDocument(incoming(), userId, docId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'docType', 'docNumber', 'docDate', 'status',
@@ -4743,9 +4840,9 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && isValidId(customerId)
           && isValidCustomer(incoming(), userId, customerId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'name', 'address', 'gstin', 'contact', 'state', 'updatedAt'
@@ -4766,7 +4863,7 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && settingId == 'company'
           && isValidCompanySettings(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'companyName', 'address', 'gstin', 'phone', 'email',
@@ -5004,6 +5101,18 @@ service cloud.firestore {
     let remoteConflictDoc = null;
     let ignoredRemoteUpdatedAtMs = 0;
     let pendingAppConfirmResolve = null;
+
+    // Per-line-item description Undo/Redo history (kept out of state & Firestore)
+    const DESC_HISTORY_LIMIT = 60;
+    const DESC_BURST_DELAY_MS = 750;
+    const descHistories = new WeakMap();
+    const isMacPlatform = /mac|iphone|ipad|ipod/i.test(
+      (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || ''
+    );
+    const UNDO_SHORTCUT_LABEL = isMacPlatform ? 'Cmd+Z' : 'Ctrl+Z';
+    const REDO_SHORTCUT_LABEL = isMacPlatform ? 'Cmd+Y' : 'Ctrl+Y';
+    let editorDocSession = 0;
+    let lastDeletedRow = null;
 
     const GSTIN_REGEX = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
@@ -5276,10 +5385,403 @@ service cloud.firestore {
 
     function showToast(message, duration = 3000) {
       const el = document.getElementById('toast');
+      el.classList.remove('has-action');
       el.textContent = message;
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('show', 'has-action');
+      }, duration);
+    }
+
+    function showUndoToast(message, onUndo, duration = 7000) {
+      const el = document.getElementById('toast');
+      el.textContent = '';
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = message;
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'toast-action-btn';
+      undoBtn.textContent = 'Undo';
+      undoBtn.addEventListener('click', () => {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+        el.classList.remove('show', 'has-action');
+        if (typeof onUndo === 'function') onUndo();
+      });
+      el.appendChild(msgSpan);
+      el.appendChild(undoBtn);
+      el.classList.add('has-action', 'show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('show', 'has-action');
+        lastDeletedRow = null;
+      }, duration);
+    }
+
+    /* ========================================================================
+       PER-LINE-ITEM DESCRIPTION UNDO / REDO HISTORY
+       ======================================================================== */
+    function getDescHistory(rowObj, initialValue = '') {
+      let entry = descHistories.get(rowObj);
+      if (!entry) {
+        const val = String(initialValue || '');
+        entry = {
+          undoStack: [],
+          redoStack: [],
+          lastValue: val,
+          lastSelStart: val.length,
+          lastSelEnd: val.length,
+          pendingBase: null,
+          burstKind: '',
+          commitTimer: null,
+          isComposing: false,
+          compStartSnap: null
+        };
+        descHistories.set(rowObj, entry);
+      }
+      return entry;
+    }
+
+    function pushUndoSnapshot(entry, snap) {
+      if (!snap) return;
+      const top = entry.undoStack[entry.undoStack.length - 1];
+      if (top && top.value === snap.value) return;
+      entry.undoStack.push({
+        value: snap.value,
+        selStart: snap.selStart,
+        selEnd: snap.selEnd
+      });
+      if (entry.undoStack.length > DESC_HISTORY_LIMIT) {
+        entry.undoStack.shift();
+      }
+    }
+
+    function commitPendingDescBurst(entry) {
+      if (entry.commitTimer) {
+        clearTimeout(entry.commitTimer);
+        entry.commitTimer = null;
+      }
+      if (entry.pendingBase) {
+        if (entry.pendingBase.value !== entry.lastValue) {
+          pushUndoSnapshot(entry, entry.pendingBase);
+        }
+        entry.pendingBase = null;
+        entry.burstKind = '';
+      }
+    }
+
+    function canUndoDesc(entry) {
+      return Boolean(
+        entry &&
+        (entry.undoStack.length > 0 || (entry.pendingBase && entry.pendingBase.value !== entry.lastValue))
+      );
+    }
+
+    function canRedoDesc(entry) {
+      return Boolean(entry && entry.redoStack.length > 0);
+    }
+
+    function syncDescHistoryButtons(entry, undoBtn, redoBtn) {
+      if (undoBtn) undoBtn.disabled = !canUndoDesc(entry);
+      if (redoBtn) redoBtn.disabled = !canRedoDesc(entry);
+    }
+
+    function scheduleDescBurstCommit(entry) {
+      if (entry.commitTimer) clearTimeout(entry.commitTimer);
+      entry.commitTimer = setTimeout(() => {
+        entry.commitTimer = null;
+        commitPendingDescBurst(entry);
+      }, DESC_BURST_DELAY_MS);
+    }
+
+    function captureDescSelection(entry, el) {
+      if (!el || document.activeElement !== el) return;
+      if (typeof el.selectionStart === 'number') {
+        entry.lastSelStart = el.selectionStart;
+        entry.lastSelEnd = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.selectionStart;
+      }
+    }
+
+    function recordDescChange(entry, newValue, inputType, el) {
+      const prevValue = entry.lastValue;
+      const newSelStart = typeof el.selectionStart === 'number' ? el.selectionStart : newValue.length;
+      const newSelEnd = typeof el.selectionEnd === 'number' ? el.selectionEnd : newSelStart;
+
+      if (newValue === prevValue) {
+        entry.lastSelStart = newSelStart;
+        entry.lastSelEnd = newSelEnd;
+        return;
+      }
+
+      const prevSnap = {
+        value: prevValue,
+        selStart: entry.lastSelStart,
+        selEnd: entry.lastSelEnd
+      };
+
+      const deltaLen = newValue.length - prevValue.length;
+      const type = String(inputType || '');
+      const isInsert = type.startsWith('insert') || deltaLen > 0;
+      const isDelete = type.startsWith('delete') || deltaLen < 0;
+      const isBulkOrHardBreak =
+        type === 'insertFromPaste' ||
+        type === 'insertFromDrop' ||
+        type === 'deleteByCut' ||
+        type === 'insertLineBreak' ||
+        type === 'insertParagraph' ||
+        Math.abs(deltaLen) > 1 ||
+        (newValue === '' && prevValue.length > 1);
+
+      // Any new edit clears the redo stack
+      entry.redoStack = [];
+
+      if (isBulkOrHardBreak) {
+        commitPendingDescBurst(entry);
+        pushUndoSnapshot(entry, prevSnap);
+      } else {
+        const nextKind = isDelete ? 'delete' : 'insert';
+        // Detect word boundary when starting a new word right after whitespace
+        const insertedText = deltaLen === 1 && newSelStart > 0 ? newValue.charAt(newSelStart - 1) : '';
+        const charBeforeInsert = deltaLen === 1 && newSelStart > 1 ? newValue.charAt(newSelStart - 2) : '';
+        const startedNewWord =
+          nextKind === 'insert' &&
+          insertedText &&
+          !/\s/.test(insertedText) &&
+          charBeforeInsert &&
+          /\s/.test(charBeforeInsert);
+
+        if (!entry.pendingBase) {
+          entry.pendingBase = prevSnap;
+          entry.burstKind = nextKind;
+        } else if (entry.burstKind !== nextKind || startedNewWord) {
+          commitPendingDescBurst(entry);
+          entry.pendingBase = prevSnap;
+          entry.burstKind = nextKind;
+        }
+        scheduleDescBurstCommit(entry);
+      }
+
+      entry.lastValue = newValue;
+      entry.lastSelStart = newSelStart;
+      entry.lastSelEnd = newSelEnd;
+    }
+
+    function applyDescSnapshot(kind, rowObj, entry, snap, descEl, descMirror, undoBtn, redoBtn) {
+      rowObj.description = snap.value;
+      descEl.value = snap.value;
+      if (descMirror) descMirror.textContent = snap.value;
+      entry.lastValue = snap.value;
+      const posStart = Math.max(0, Math.min(snap.value.length, Number.isFinite(snap.selStart) ? snap.selStart : snap.value.length));
+      const posEnd = Math.max(posStart, Math.min(snap.value.length, Number.isFinite(snap.selEnd) ? snap.selEnd : posStart));
+      entry.lastSelStart = posStart;
+      entry.lastSelEnd = posEnd;
+      autoResizeTextarea(descEl);
+      if (kind === 'project') syncPrintVisibility();
+      syncDescHistoryButtons(entry, undoBtn, redoBtn);
+      markDirtyAndAutoSave();
+      descEl.focus({ preventScroll: true });
+      try {
+        descEl.setSelectionRange(posStart, posEnd);
+      } catch (_) {}
+    }
+
+    function performDescUndo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn) {
+      const entry = getDescHistory(rowObj, descEl.value);
+      commitPendingDescBurst(entry);
+      if (!entry.undoStack.length) {
+        syncDescHistoryButtons(entry, undoBtn, redoBtn);
+        return;
+      }
+      const currentSnap = {
+        value: descEl.value,
+        selStart: entry.lastSelStart,
+        selEnd: entry.lastSelEnd
+      };
+      const targetSnap = entry.undoStack.pop();
+      entry.redoStack.push(currentSnap);
+      if (entry.redoStack.length > DESC_HISTORY_LIMIT) entry.redoStack.shift();
+      applyDescSnapshot(kind, rowObj, entry, targetSnap, descEl, descMirror, undoBtn, redoBtn);
+    }
+
+    function performDescRedo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn) {
+      const entry = getDescHistory(rowObj, descEl.value);
+      commitPendingDescBurst(entry);
+      if (!entry.redoStack.length) {
+        syncDescHistoryButtons(entry, undoBtn, redoBtn);
+        return;
+      }
+      const currentSnap = {
+        value: descEl.value,
+        selStart: entry.lastSelStart,
+        selEnd: entry.lastSelEnd
+      };
+      const targetSnap = entry.redoStack.pop();
+      pushUndoSnapshot(entry, currentSnap);
+      applyDescSnapshot(kind, rowObj, entry, targetSnap, descEl, descMirror, undoBtn, redoBtn);
+    }
+
+    function bindDescUndoRedo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn) {
+      const entry = getDescHistory(rowObj, rowObj.description);
+      // Keep lastValue aligned if row text was updated programmatically
+      if (entry.lastValue !== descEl.value) {
+        entry.lastValue = descEl.value;
+        entry.lastSelStart = descEl.value.length;
+        entry.lastSelEnd = descEl.value.length;
+      }
+      syncDescHistoryButtons(entry, undoBtn, redoBtn);
+
+      const updateSelection = () => captureDescSelection(entry, descEl);
+      descEl.addEventListener('focus', updateSelection);
+      descEl.addEventListener('mouseup', updateSelection);
+      descEl.addEventListener('keyup', updateSelection);
+      descEl.addEventListener('select', updateSelection);
+
+      descEl.addEventListener('compositionstart', () => {
+        entry.isComposing = true;
+        commitPendingDescBurst(entry);
+        entry.compStartSnap = {
+          value: entry.lastValue,
+          selStart: entry.lastSelStart,
+          selEnd: entry.lastSelEnd
+        };
+      });
+
+      descEl.addEventListener('compositionend', () => {
+        entry.isComposing = false;
+        const val = descEl.value;
+        rowObj.description = val;
+        if (descMirror) descMirror.textContent = val;
+        if (entry.compStartSnap && entry.compStartSnap.value !== val) {
+          entry.redoStack = [];
+          pushUndoSnapshot(entry, entry.compStartSnap);
+        }
+        entry.compStartSnap = null;
+        entry.lastValue = val;
+        captureDescSelection(entry, descEl);
+        autoResizeTextarea(descEl);
+        if (kind === 'project') syncPrintVisibility();
+        syncDescHistoryButtons(entry, undoBtn, redoBtn);
+        markDirtyAndAutoSave();
+      });
+
+      descEl.addEventListener('beforeinput', (e) => {
+        if (e.inputType === 'historyUndo') {
+          e.preventDefault();
+          performDescUndo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn);
+        } else if (e.inputType === 'historyRedo') {
+          e.preventDefault();
+          performDescRedo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn);
+        }
+      });
+
+      descEl.addEventListener('keydown', (e) => {
+        const mod = e.ctrlKey || e.metaKey;
+        if (!mod || e.altKey) return;
+        const k = String(e.key || '').toLowerCase();
+        if (k === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          performDescUndo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn);
+        } else if ((k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey)) {
+          e.preventDefault();
+          performDescRedo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn);
+        }
+      });
+
+      descEl.addEventListener('input', (e) => {
+        const val = descEl.value;
+        rowObj.description = val;
+        if (descMirror) descMirror.textContent = val;
+        if (!entry.isComposing) {
+          recordDescChange(entry, val, e.inputType, descEl);
+          syncDescHistoryButtons(entry, undoBtn, redoBtn);
+        }
+        autoResizeTextarea(descEl);
+        if (kind === 'project') syncPrintVisibility();
+        markDirtyAndAutoSave();
+      });
+
+      if (undoBtn) {
+        undoBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          performDescUndo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn);
+        });
+      }
+      if (redoBtn) {
+        redoBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          performDescRedo(kind, rowObj, descEl, descMirror, undoBtn, redoBtn);
+        });
+      }
+    }
+
+    function isItemRowBlank(it) {
+      if (!it) return true;
+      return (
+        !String(it.description || '').trim() &&
+        !String(it.hsn || '').trim() &&
+        !String(it.image || '').trim() &&
+        (it.unitPrice === '' || it.unitPrice === null || it.unitPrice === undefined) &&
+        (it.qty === '' || Number(it.qty) === 1)
+      );
+    }
+
+    function restoreLastDeletedRow() {
+      if (!lastDeletedRow) return;
+      const snap = lastDeletedRow;
+      lastDeletedRow = null;
+      if (snap.docSession !== editorDocSession) return;
+
+      if (snap.kind === 'item') {
+        if (state.items.length >= 25) {
+          showToast('Maximum 25 line items allowed per document.');
+          return;
+        }
+        if (
+          snap.wasOnlyRow &&
+          state.items.length === 1 &&
+          state.items[0] === snap.replacementRow &&
+          isItemRowBlank(state.items[0])
+        ) {
+          state.items[0] = snap.row;
+        } else {
+          state.items.splice(Math.min(snap.index, state.items.length), 0, snap.row);
+        }
+        cloudPhotoSizeBlocked = false;
+        renderItemsTable();
+        updateTotalsDisplay();
+        markDirtyAndAutoSave();
+        const descInputs = document.querySelectorAll('#itemsTbody .item-desc');
+        const targetIdx = Math.min(snap.index, descInputs.length - 1);
+        if (targetIdx >= 0 && descInputs[targetIdx]) {
+          descInputs[targetIdx].focus({ preventScroll: true });
+        }
+        showToast('Item restored.');
+      } else if (snap.kind === 'project') {
+        if (state.projectRows.length >= 15) {
+          showToast('Maximum 15 project description rows allowed per document.');
+          return;
+        }
+        if (
+          snap.wasOnlyRow &&
+          state.projectRows.length === 1 &&
+          state.projectRows[0] === snap.replacementRow &&
+          !String(state.projectRows[0].description || '').trim()
+        ) {
+          state.projectRows[0] = snap.row;
+        } else {
+          state.projectRows.splice(Math.min(snap.index, state.projectRows.length), 0, snap.row);
+        }
+        renderProjectTable();
+        syncPrintVisibility();
+        markDirtyAndAutoSave();
+        const descInputs = document.querySelectorAll('#projectTbody .proj-desc');
+        const targetIdx = Math.min(snap.index, descInputs.length - 1);
+        if (targetIdx >= 0 && descInputs[targetIdx]) {
+          descInputs[targetIdx].focus({ preventScroll: true });
+        }
+        showToast('Description row restored.');
+      }
     }
 
     /* ========================================================================
@@ -5473,11 +5975,13 @@ service cloud.firestore {
         await setDoc(ref, payload);
         cloudCompany = payload;
         cloudCompanyExists = true;
-        setCloudStatus('synced', 'Cloud Synced');
+        if (!lastCloudSaveError) {
+          setCloudStatus('synced', 'Cloud Synced');
+        }
         return true;
       } catch (err) {
         setCloudStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Sync Error' : 'Offline');
-        handleFirestoreError(err, OperationType.WRITE, path);
+        await handleFirestoreError(err, OperationType.WRITE, path, payload);
         return false;
       }
     }
@@ -7118,7 +7622,19 @@ service cloud.firestore {
         tr.innerHTML = `
           <td class="sno-cell col-center tabular">${index + 1}</td>
           <td>
-            <textarea class="doc-textarea item-desc" rows="1" placeholder="Item or service description">${escapeHtml(item.description)}</textarea>
+            <div class="desc-field-wrap">
+              <textarea class="doc-textarea item-desc" rows="1" placeholder="Item or service description">${escapeHtml(item.description)}</textarea>
+              <div class="desc-history-actions no-print" role="group" aria-label="Description undo and redo">
+                <button type="button" class="desc-history-btn btn-desc-undo" title="Undo (${UNDO_SHORTCUT_LABEL})" aria-label="Undo description for item ${index + 1}" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                  <span>Undo</span>
+                </button>
+                <button type="button" class="desc-history-btn btn-desc-redo" title="Redo (${REDO_SHORTCUT_LABEL})" aria-label="Redo description for item ${index + 1}" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+                  <span>Redo</span>
+                </button>
+              </div>
+            </div>
             <div class="print-mirror item-desc-mirror">${escapeHtml(item.description)}</div>
           </td>
           <td class="col-hsn col-center gst-registered-only">
@@ -7146,6 +7662,8 @@ service cloud.firestore {
 
         const descEl = tr.querySelector('.item-desc');
         const descMirror = tr.querySelector('.item-desc-mirror');
+        const undoDescBtn = tr.querySelector('.btn-desc-undo');
+        const redoDescBtn = tr.querySelector('.btn-desc-redo');
         const hsnEl = tr.querySelector('.item-hsn-input');
         const hsnMirror = tr.querySelector('.item-hsn-mirror');
         const qtyEl = tr.querySelector('.item-qty');
@@ -7157,12 +7675,7 @@ service cloud.firestore {
         const uploadPhotoBtn = tr.querySelector('.btn-upload-item-photo');
         const removePhotoBtn = tr.querySelector('.btn-remove-item-photo');
 
-        descEl.addEventListener('input', () => {
-          state.items[index].description = descEl.value;
-          descMirror.textContent = descEl.value;
-          autoResizeTextarea(descEl);
-          markDirtyAndAutoSave();
-        });
+        bindDescUndoRedo('item', item, descEl, descMirror, undoDescBtn, redoDescBtn);
 
         if (hsnEl) {
           hsnEl.addEventListener('input', () => {
@@ -7223,8 +7736,15 @@ service cloud.firestore {
         priceEl.addEventListener('input', onNumChange);
 
         delBtn.addEventListener('click', () => {
-          if (state.items.length === 1) {
-            state.items[0] = { description: '', hsn: '', image: '', qty: 1, unitPrice: '' };
+          const removedItem = state.items[index];
+          const wasOnlyRow = state.items.length === 1;
+          const hadContent = !isItemRowBlank(removedItem);
+          const pendingEntry = descHistories.get(removedItem);
+          if (pendingEntry) commitPendingDescBurst(pendingEntry);
+          let replacementRow = null;
+          if (wasOnlyRow) {
+            replacementRow = { description: '', hsn: '', image: '', qty: 1, unitPrice: '' };
+            state.items[0] = replacementRow;
           } else {
             state.items.splice(index, 1);
           }
@@ -7232,6 +7752,17 @@ service cloud.firestore {
           renderItemsTable();
           updateTotalsDisplay();
           markDirtyAndAutoSave();
+          if (!wasOnlyRow || hadContent) {
+            lastDeletedRow = {
+              kind: 'item',
+              row: removedItem,
+              index,
+              wasOnlyRow,
+              replacementRow,
+              docSession: editorDocSession
+            };
+            showUndoToast(wasOnlyRow ? 'Item cleared.' : 'Item removed.', restoreLastDeletedRow, 7000);
+          }
         });
 
         tbody.appendChild(tr);
@@ -7248,7 +7779,19 @@ service cloud.firestore {
         tr.innerHTML = `
           <td class="sno-cell col-center tabular">${index + 1}</td>
           <td>
-            <textarea class="doc-textarea proj-desc" rows="2" placeholder="Add project milestone, specification, or deliverable notes (multi-line supported)">${escapeHtml(row.description)}</textarea>
+            <div class="desc-field-wrap">
+              <textarea class="doc-textarea proj-desc" rows="2" placeholder="Add project milestone, specification, or deliverable notes (multi-line supported)">${escapeHtml(row.description)}</textarea>
+              <div class="desc-history-actions no-print" role="group" aria-label="Description undo and redo">
+                <button type="button" class="desc-history-btn btn-desc-undo" title="Undo (${UNDO_SHORTCUT_LABEL})" aria-label="Undo description for project row ${index + 1}" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                  <span>Undo</span>
+                </button>
+                <button type="button" class="desc-history-btn btn-desc-redo" title="Redo (${REDO_SHORTCUT_LABEL})" aria-label="Redo description for project row ${index + 1}" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+                  <span>Redo</span>
+                </button>
+              </div>
+            </div>
             <div class="print-mirror proj-desc-mirror">${escapeHtml(row.description)}</div>
           </td>
           <td class="action-cell no-print">
@@ -7260,25 +7803,39 @@ service cloud.firestore {
 
         const descEl = tr.querySelector('.proj-desc');
         const descMirror = tr.querySelector('.proj-desc-mirror');
+        const undoDescBtn = tr.querySelector('.btn-desc-undo');
+        const redoDescBtn = tr.querySelector('.btn-desc-redo');
         const delBtn = tr.querySelector('.btn-del-proj');
 
-        descEl.addEventListener('input', () => {
-          state.projectRows[index].description = descEl.value;
-          descMirror.textContent = descEl.value;
-          autoResizeTextarea(descEl);
-          syncPrintVisibility();
-          markDirtyAndAutoSave();
-        });
+        bindDescUndoRedo('project', row, descEl, descMirror, undoDescBtn, redoDescBtn);
 
         delBtn.addEventListener('click', () => {
-          if (state.projectRows.length === 1) {
-            state.projectRows[0].description = '';
+          const removedRow = state.projectRows[index];
+          const wasOnlyRow = state.projectRows.length === 1;
+          const hadContent = Boolean(String(removedRow.description || '').trim());
+          const pendingEntry = descHistories.get(removedRow);
+          if (pendingEntry) commitPendingDescBurst(pendingEntry);
+          let replacementRow = null;
+          if (wasOnlyRow) {
+            replacementRow = { description: '' };
+            state.projectRows[0] = replacementRow;
           } else {
             state.projectRows.splice(index, 1);
           }
           renderProjectTable();
           syncPrintVisibility();
           markDirtyAndAutoSave();
+          if (!wasOnlyRow || hadContent) {
+            lastDeletedRow = {
+              kind: 'project',
+              row: removedRow,
+              index,
+              wasOnlyRow,
+              replacementRow,
+              docSession: editorDocSession
+            };
+            showUndoToast(wasOnlyRow ? 'Description row cleared.' : 'Description row removed.', restoreLastDeletedRow, 7000);
+          }
         });
 
         tbody.appendChild(tr);
@@ -7506,13 +8063,15 @@ service cloud.firestore {
             err.code = 'photo-limit-exceeded';
             throw err;
           }
-          return {
+          const hsnClean = String(it.hsn || '').replace(/\D/g, '').slice(0, 8);
+          const itemObj = {
             description: String(it.description || '').slice(0, 2000),
-            hsn: String(it.hsn || '').replace(/\D/g, '').slice(0, 8),
             image: imgStr,
             qty: Number.isFinite(q) ? Math.max(0, q) : 0,
             unitPrice: p === '' ? '' : (Number.isFinite(p) ? Math.max(0, p) : 0)
           };
+          if (hsnClean) itemObj.hsn = hsnClean;
+          return itemObj;
         });
 
       const photoCount = items.filter((it) => Boolean(it.image)).length;
@@ -7535,6 +8094,9 @@ service cloud.firestore {
         rawState.placeOfSupply || cust.state || getStateFromGstin(cust.gstin),
         companyCode
       ).slice(0, 40);
+      const allowedStatuses = ['draft', 'saved', 'converted'];
+      const candidateStatus = statusOverride || rawState.status || 'saved';
+      const status = allowedStatuses.includes(candidateStatus) ? candidateStatus : 'saved';
       const allowedApprovals = ['pending', 'approved', 'declined', 'cancelled'];
       const approvalStatus = allowedApprovals.includes(rawState.approvalStatus)
         ? rawState.approvalStatus
@@ -7548,7 +8110,7 @@ service cloud.firestore {
         docType,
         docNumber: String(rawState.docNumber || '').slice(0, 64),
         docDate: String(rawState.docDate || getTodayISO()).slice(0, 20),
-        status: statusOverride || rawState.status || 'saved',
+        status,
         approvalStatus,
         paymentStatus,
         gstMode,
@@ -7671,6 +8233,11 @@ service cloud.firestore {
         badge.classList.remove('unsaved');
         badge.classList.add('not-saved');
         detail.textContent = 'Document exceeds cloud limit. Remove or shrink product photos to enable saving.';
+      } else if (lastCloudSaveError) {
+        badge.textContent = 'NOT SAVED – cloud error';
+        badge.classList.remove('unsaved');
+        badge.classList.add('not-saved');
+        detail.textContent = lastCloudSaveError.detail || `${lastCloudSaveError.code} at ${formatShortErrorPath(lastCloudSaveError.path)}`;
       } else {
         badge.classList.remove('not-saved');
         const label = state.docType === 'invoice'
@@ -7885,17 +8452,23 @@ service cloud.firestore {
 
       try {
         const result = await executeWithRecovery(payload);
-        if (!result.timedOut && needsRulesPublish) {
-          clearRulesAlertBanner();
+        if (!result.timedOut) {
+          lastCloudSaveError = null;
+          if (needsRulesPublish) clearRulesAlertBanner();
         }
         return result;
       } catch (err) {
         if (isPermissionDeniedError(err)) {
           const legacyPayload = buildLegacyCompatibleDocPayload(payload);
           if (legacyPayload) {
-            const legacyResult = await executeWithRecovery(legacyPayload);
-            showRulesAlertBanner();
-            return { ...legacyResult, usedLegacyCompat: true };
+            try {
+              const legacyResult = await executeWithRecovery(legacyPayload);
+              lastCloudSaveError = null;
+              showRulesAlertBanner();
+              return { ...legacyResult, usedLegacyCompat: true };
+            } catch (legacyErr) {
+              err.compatRetryError = legacyErr;
+            }
           }
         }
         throw err;
@@ -7983,6 +8556,7 @@ service cloud.firestore {
           updateEditorContextBar();
 
           if (writeRes.timedOut || navigator.onLine === false) {
+            lastCloudSaveError = null;
             setCloudStatus('offline', 'Offline – will sync when online');
             const badge = document.getElementById('editorStatusBadge');
             const detail = document.getElementById('editorStatusDetail');
@@ -7992,6 +8566,7 @@ service cloud.firestore {
               showToast('Offline – will sync when online', 3500);
             }
           } else {
+            lastCloudSaveError = null;
             setCloudStatus('synced', 'Cloud Synced');
             if (writeRes.usedLegacyCompat) {
               const badge = document.getElementById('editorStatusBadge');
@@ -8025,8 +8600,8 @@ service cloud.firestore {
             return null;
           }
 
-          const code = err && err.code ? String(err.code) : '';
-          const msg = (err && err.message ? err.message : String(err)).toLowerCase();
+          const code = err && err.code ? String(err.code) : 'unknown';
+          const msg = (err && typeof err.message === 'string' ? err.message : String(err)).toLowerCase();
           if (code === 'unavailable' || msg.includes('offline') || navigator.onLine === false) {
             state.id = docId;
             state.updatedAtMs = Date.now();
@@ -8037,19 +8612,16 @@ service cloud.firestore {
             return docId;
           }
 
+          const shortPath = formatShortErrorPath(path);
+          lastCloudSaveError = {
+            code,
+            message: err && err.message ? String(err.message) : String(err),
+            path,
+            operationType: isNew ? OperationType.CREATE : OperationType.UPDATE,
+            detail: `Error: ${code} at ${shortPath}. Check browser Console for full details.`
+          };
           setCloudStatus('error', 'Save Failed');
-          const badge = document.getElementById('editorStatusBadge');
-          const detail = document.getElementById('editorStatusDetail');
-          if (badge) {
-            badge.classList.remove('unsaved');
-            badge.classList.add('not-saved');
-            badge.textContent = 'NOT SAVED – cloud error';
-          }
-          if (detail) {
-            detail.textContent = isPermissionDeniedError(err)
-              ? 'Publish the latest Rules (Copy Rules above), then click Save Now.'
-              : 'Draft kept in this browser. Check connection and click Save Now.';
-          }
+          updateEditorContextBar();
           await handleFirestoreError(err, isNew ? OperationType.CREATE : OperationType.UPDATE, path, payload);
           return null;
         } finally {
@@ -8610,6 +9182,9 @@ service cloud.firestore {
       if (!savedDoc) return;
       await flushAutoSave();
       cloudPhotoSizeBlocked = false;
+      lastCloudSaveError = null;
+      editorDocSession++;
+      lastDeletedRow = null;
       remoteConflictDoc = null;
       ignoredRemoteUpdatedAtMs = 0;
       const conflictBanner = document.getElementById('remoteConflictBanner');
@@ -8663,6 +9238,9 @@ service cloud.firestore {
       if (!savedDoc) return;
       await flushAutoSave();
       cloudPhotoSizeBlocked = false;
+      lastCloudSaveError = null;
+      editorDocSession++;
+      lastDeletedRow = null;
       remoteConflictDoc = null;
       ignoredRemoteUpdatedAtMs = 0;
       const conflictBanner = document.getElementById('remoteConflictBanner');
@@ -8733,6 +9311,9 @@ service cloud.firestore {
       const companyCode = getStateCodeOnly(co.companyStateCode || '33') || '33';
       const today = getTodayISO();
       cloudPhotoSizeBlocked = false;
+      lastCloudSaveError = null;
+      editorDocSession++;
+      lastDeletedRow = null;
       remoteConflictDoc = null;
       ignoredRemoteUpdatedAtMs = 0;
       const conflictBanner = document.getElementById('remoteConflictBanner');
@@ -8850,20 +9431,58 @@ service cloud.firestore {
           if (!lc.name || lc.name.trim().length < 2) continue;
           if (cloudCustomers.some((cc) => String(cc.name || '').trim().toLowerCase() === lc.name.trim().toLowerCase())) continue;
           const custId = sanitizeFirestoreId(lc.id || ('cust_' + Date.now()));
-          await setDoc(doc(db, 'users', uid, 'customers', custId), {
+          const custRef = doc(db, 'users', uid, 'customers', custId);
+          const custData = {
             id: custId,
             ownerId: uid,
             name: lc.name.trim().slice(0, 200),
             address: String(lc.address || '').slice(0, 1000),
             gstin: String(lc.gstin || '').slice(0, 32),
             contact: String(lc.contact || '').slice(0, 200),
-            state: String(lc.state || '').slice(0, 40),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
-          });
+          };
+          if (lc.state) custData.state = String(lc.state).slice(0, 40);
+          let custExists = false;
+          try {
+            const snapRes = await withWriteTimeout(getDoc(custRef), 4500);
+            custExists = !snapRes.timedOut && snapRes.value && snapRes.value.exists();
+            if (custExists) {
+              const upd = {
+                name: custData.name,
+                address: custData.address,
+                gstin: custData.gstin,
+                contact: custData.contact,
+                updatedAt: serverTimestamp()
+              };
+              if (custData.state) upd.state = custData.state;
+              await updateDoc(custRef, upd);
+            } else {
+              await setDoc(custRef, custData);
+            }
+          } catch (custErr) {
+            if (isPermissionDeniedError(custErr) && 'state' in custData) {
+              delete custData.state;
+              if (custExists) {
+                await updateDoc(custRef, {
+                  name: custData.name,
+                  address: custData.address,
+                  gstin: custData.gstin,
+                  contact: custData.contact,
+                  updatedAt: serverTimestamp()
+                });
+              } else {
+                await setDoc(custRef, custData);
+              }
+              showRulesAlertBanner();
+            } else {
+              throw custErr;
+            }
+          }
         }
 
         document.getElementById('localSyncBanner').classList.add('hidden');
+        lastCloudSaveError = null;
         setCloudStatus('synced', 'Cloud Synced');
         showToast('Local bills and clients synced to cloud!');
       } catch (err) {
@@ -10077,7 +10696,15 @@ service cloud.firestore {
         }
 
         checkDuplicateDocNumberWarning();
-        setCloudStatus(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Cloud Synced' : 'Offline');
+        if (lastCloudSaveError) {
+          setCloudStatus('error', 'Save Failed');
+        } else if (navigator.onLine === false) {
+          setCloudStatus('offline', 'Offline');
+        } else if (snapshot.metadata && snapshot.metadata.hasPendingWrites) {
+          setCloudStatus('syncing', 'Syncing...');
+        } else {
+          setCloudStatus('synced', 'Cloud Synced');
+        }
         if (!needsRulesPublish) {
           const rulesBanner = document.getElementById('rulesAlertBanner');
           if (rulesBanner) rulesBanner.classList.add('hidden');
@@ -10444,12 +11071,29 @@ service cloud.firestore {
       });
 
       document.getElementById('btnCopyRules').addEventListener('click', async () => {
+        let copied = false;
         try {
-          await navigator.clipboard.writeText(FIRESTORE_RULES_TEXT);
-          showToast('Firestore Security Rules copied to clipboard!');
-        } catch {
-          showToast('Please copy the rules from firestore.rules in your project folder.');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(FIRESTORE_RULES_TEXT);
+            copied = true;
+          }
+        } catch {}
+        if (!copied) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = FIRESTORE_RULES_TEXT;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-9999px';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            copied = document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch {}
         }
+        showToast(copied ? 'Complete Firestore Security Rules copied to clipboard!' : 'Please copy the rules from firestore.rules in your project folder.');
       });
 
       // Remote Conflict Banner
@@ -11068,7 +11712,7 @@ service cloud.firestore {
         if (!online) {
           setCloudStatus('offline', 'Offline');
         } else if (currentUser) {
-          setCloudStatus('synced', 'Cloud Synced');
+          setCloudStatus(lastCloudSaveError ? 'error' : 'synced', lastCloudSaveError ? 'Save Failed' : 'Cloud Synced');
         }
       };
       syncOnlineStatus();
